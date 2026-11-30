@@ -300,6 +300,7 @@ class AgentService:
         self._pending: "dict[str, tuple[threading.Event, Callable[[str], None]]]" = {}
         self._turn: _Turn | None = None
         self._lock = threading.Lock()
+        self._closed = False
         self._owner = None
         self._registration = None
         self._connection: Optional[Gio.DBusConnection] = None
@@ -330,15 +331,26 @@ class AgentService:
 
     def _reserve_turn(self, invocation) -> _Turn | None:
         with self._lock:
-            if self._turn is None:
+            closed = self._closed
+            if not closed and self._turn is None:
                 turn = _Turn("turn-" + uuid.uuid4().hex[:12])
                 self._turn = turn
                 return turn
+        if closed:
+            self._reply_stopping(invocation)
+            return None
         invocation.return_dbus_error(
             "dev.shani.chronoa.Error.Busy",
             "A Chronoa turn is already running. Wait for it to finish or cancel it.",
         )
         return None
+
+    @staticmethod
+    def _reply_stopping(invocation) -> None:
+        invocation.return_dbus_error(
+            "dev.shani.chronoa.Error.Stopping",
+            "Chronoa's engine is shutting down.",
+        )
 
     def _start_failed(self, turn: _Turn, invocation, exc: Exception) -> None:
         with self._lock:
@@ -377,7 +389,12 @@ class AgentService:
         runner = self._run_turn(turn, sink, coro)
         with ask_bridge.turn_resolver(sink.ask):
             try:
-                self._app._async.run(runner, lambda result: self._on_done(turn, result))
+                with self._lock:
+                    if self._closed:
+                        raise RuntimeError("Chronoa's engine is shutting down")
+                    self._app._async.run(
+                        runner, lambda result: self._on_done(turn, result)
+                    )
             except Exception:
                 runner.close()
                 coro.close()
@@ -726,9 +743,10 @@ class AgentService:
         return False
 
     def emit_event(self, payload: str) -> bool:
-        if self._connection is None:
+        connection = self._connection
+        if connection is None:
             return False
-        self._connection.emit_signal(
+        connection.emit_signal(
             None, PATH, IFACE, "Event", GLib.Variant("(s)", (payload,))
         )
         return False
@@ -776,6 +794,11 @@ class AgentService:
     def _dispatch(
         self, connection_, sender, path, interface, method, params, invocation
     ):
+        with self._lock:
+            closed = self._closed
+        if closed:
+            self._reply_stopping(invocation)
+            return
         handler = getattr(self, method, None)
         if handler is None:
             invocation.return_dbus_error(
@@ -838,7 +861,9 @@ class AgentService:
         if yield_to_owner and self._name_has_owner(connection, BUS_NAME):
             logger.info("agent %s already owned; engine stays a client", BUS_NAME)
             return False
-        self._connection = connection
+        with self._lock:
+            self._closed = False
+            self._connection = connection
 
         def dispatch(connection_, sender, path, interface, method, params, invocation):
             call = (connection_, sender, path, interface, method, params, invocation)
@@ -858,19 +883,28 @@ class AgentService:
         return True
 
     def unexport(self) -> None:
+        # Refuse outstanding approvals before the owner shuts down its async
+        # worker. A blocking approval thread otherwise waits until its timeout.
+        with self._lock:
+            self._closed = True
+            if self._turn is not None:
+                self._turn.cancelling = True
+                self._turn = None
+            pending = tuple(self._pending.values())
+            self._pending.clear()
+            connection, registration = self._connection, self._registration
+            self._connection = self._registration = None
+        for _, resolve in pending:
+            resolve("")
+
         if self._owner is not None:
             Gio.bus_unown_name(self._owner)
             self._owner = None
-        connection, registration = self._connection, self._registration
-        self._registration = None
         if registration is not None and connection is not None:
             try:
                 connection.unregister_object(registration)
             except Exception:
                 logger.debug("agent object already gone", exc_info=True)
-        # Nothing after this point should try to emit on a connection whose
-        # object is gone; a shutdown turn finishing late is not a signal.
-        self._connection = None
 
 
 # -- the additive capability surface ----------------------------------

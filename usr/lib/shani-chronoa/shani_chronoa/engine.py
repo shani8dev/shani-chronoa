@@ -96,17 +96,21 @@ class Engine:
         import signal
 
         loop = GLib.MainLoop()
-        for sig in (signal.SIGTERM, signal.SIGINT):
-            # PyGObject calls the callback with the signal number as its one
-            # argument; MainLoop.quit takes none, and passing it directly
-            # raised TypeError on every SIGTERM instead of stopping the loop.
-            GLib.unix_signal_add(
-                GLib.PRIORITY_DEFAULT, sig, lambda *_signal: loop.quit()
-            )
-        self.start()
+
+        def stop_loop(*_signal):
+            loop.quit()
+            return GLib.SOURCE_CONTINUE
+
+        sources = [
+            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, stop_loop)
+            for sig in (signal.SIGTERM, signal.SIGINT)
+        ]
         try:
-            loop.run()
+            if self.start():
+                loop.run()
         finally:
+            for source in sources:
+                GLib.source_remove(source)
             self.stop()
         return 0
 

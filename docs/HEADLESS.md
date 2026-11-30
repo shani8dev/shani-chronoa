@@ -360,12 +360,14 @@ Concurrent Agent turns and requests to resume or delete a conversation return
 `dev.shani.chronoa.Error.Busy` while the active turn is running or unwinding.
 Backends that return a complete answer send it in one `reply` event before
 `done`. Streaming backends keep their original reply chunks.
+When the engine shuts down, it stops accepting turns and refuses pending
+approvals before closing the async worker. A headless start exits if the
+desktop app already owns the Agent name.
 
-**The shell's copy must gain both methods.** `shani-shell/bridge/agent_contract.py`
-is compared against this repo's contract by the shell's contract test; until it
-adds the `TurnWith` and `Cancel` XML blocks (same args as
-`shani_chronoa/agent_contract.py`), that test fails. The shell repo was not
-edited from this worktree.
+The Shell's `shani-shell/bridge/agent_contract.py`
+is compared against this repo's contract by the shell's contract test. Both
+contracts include `TurnWith` and `Cancel`. The Shell conversation uses `Turn`
+for requests and `Cancel` for its Stop button.
 
 ### Per window/panel
 

@@ -97,6 +97,13 @@ def make_engine():
     async def handle(text, **kwargs):
         if text == "hold this turn":
             await asyncio.sleep(60)
+        if text == "wait for an approval":
+            def wait():
+                done, _ = kwargs["sink"].ask("Proceed?", ["Allow", "Deny"])
+                if not done.wait(30):
+                    raise TimeoutError("shutdown did not release the approval")
+                return done.chronoa_answer
+            return await asyncio.to_thread(wait)
         return await original_handle(text, **kwargs)
     instance.assistant.handle = handle
     return instance
@@ -137,14 +144,15 @@ def on_signal(_proxy, _sender, _signal, params):
     events.append(event)
 proxy.connect("g-signal", on_signal)
 
-def wait_for_done(turn):
+def wait_for(turn, kind):
     deadline = time.monotonic() + 20
     context = GLib.MainContext.default()
     while time.monotonic() < deadline:
-        if any(e.get("event") == "done" and e.get("turn") == turn for e in events):
-            return
+        if any(e.get("event") == kind and e.get("turn") == turn for e in events):
+            return True
         context.iteration(False)
         time.sleep(0.005)
+    return False
 
 first = proxy.call_sync("Turn", GLib.Variant("(s)", ("hold this turn",)),
                        Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
@@ -156,24 +164,31 @@ except GLib.Error as exc:
     busy = "dev.shani.chronoa.Error.Busy" in str(exc)
 cancelled = proxy.call_sync("Cancel", GLib.Variant("(s)", (first,)),
                             Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
-wait_for_done(first)
+wait_for(first, "done")
 first_events = [e.get("event") for e in events if e.get("turn") == first]
 events.clear()
 turn = proxy.call_sync("Turn", GLib.Variant("(s)", ("say hello",)),
                        Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
-wait_for_done(turn)
+wait_for(turn, "done")
+answer_events = events[:]
+pending = proxy.call_sync("Turn", GLib.Variant("(s)", ("wait for an approval",)),
+                          Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
+approval_seen = wait_for(pending, "approval")
 proc.terminate()
 try:
-    proc.communicate(timeout=10)
+    proc.communicate(timeout=6)
+    clean_shutdown = proc.returncode == 0
 except subprocess.TimeoutExpired:
     proc.kill()
     proc.communicate()
+    clean_shutdown = False
 print("RESULT " + json.dumps({
     "inventory": json.loads(inventory), "turn": turn,
     "busy": busy, "cancelled": cancelled, "first_events": first_events,
-    "events": [e.get("event") for e in events],
-    "reply": "".join(e.get("text", "") for e in events if e.get("event") == "reply"),
-    "turns": sorted({e.get("turn") for e in events}),
+    "events": [e.get("event") for e in answer_events],
+    "reply": "".join(e.get("text", "") for e in answer_events if e.get("event") == "reply"),
+    "turns": sorted({e.get("turn") for e in answer_events}),
+    "approval_seen": approval_seen, "clean_shutdown": clean_shutdown,
 }))
 """
     proc = _run_private_bus(f"{script}\n", timeout=120, args=(str(driver),))
@@ -187,6 +202,7 @@ print("RESULT " + json.dumps({
     assert result["reply"] == "hello from a headless engine"
     assert result["events"].count("done") == 1
     assert result["turns"] == [result["turn"]], "events from another turn"
+    assert result["approval_seen"] and result["clean_shutdown"], result
 
 
 def test_one_owner_in_both_orders():
@@ -196,6 +212,8 @@ import json, os
 from gi.repository import Gio, GLib
 
 from shani_chronoa.agent_service import AgentService, BUS_NAME
+from shani_chronoa.asyncbridge import AsyncBridge
+from shani_chronoa.engine import Engine
 
 class FakeApp:
     pass
@@ -220,6 +238,10 @@ first = owner()
 engine = AgentService(FakeApp())
 yielded = engine.export(yield_to_owner=True)
 still = owner()
+yielding_process = Engine.__new__(Engine)
+yielding_process.agent = engine
+yielding_process._async = AsyncBridge()
+yield_exit = yielding_process.run() == 0 and yielding_process._async._loop.is_closed()
 Gio.bus_unown_name(desktop)
 
 headless = AgentService(FakeApp())
@@ -229,6 +251,7 @@ desktop_again = Gio.bus_own_name_on_connection(desktop_bus, BUS_NAME, flags, Non
 third = owner()
 print("RESULT " + json.dumps({
     "desktop_first": yielded is False and still == first,
+    "yielding_engine_exited": yield_exit,
     "engine_next": second != first,
     "desktop_takes_over": third != second,
 }))

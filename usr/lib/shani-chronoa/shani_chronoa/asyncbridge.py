@@ -24,12 +24,16 @@ class AsyncBridge:
     def __init__(self) -> None:
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._run_loop, daemon=True)
+        self._lifecycle_lock = threading.Lock()
         self._shutdown = False
         self._thread.start()
 
     def _run_loop(self) -> None:
         asyncio.set_event_loop(self._loop)
-        self._loop.run_forever()
+        try:
+            self._loop.run_forever()
+        finally:
+            self._loop.close()
 
     def run(
         self,
@@ -41,7 +45,11 @@ class AsyncBridge:
         If `callback` is given, it is invoked on the GTK main thread with the
         coroutine's result, or with the raised exception if it failed.
         """
-        future = asyncio.run_coroutine_threadsafe(coro, self._loop)
+        with self._lifecycle_lock:
+            if self._shutdown:
+                coro.close()
+                raise RuntimeError("Chronoa's async bridge is shutting down")
+            future = asyncio.run_coroutine_threadsafe(coro, self._loop)
 
         if callback is None:
             return future
@@ -49,12 +57,18 @@ class AsyncBridge:
         def _on_done(fut: "asyncio.Future[Any]") -> None:
             try:
                 result: Any = fut.result()
-            except asyncio.CancelledError:
-                # Coroutine cancelled during shutdown - nothing to deliver.
+            except (asyncio.CancelledError, concurrent.futures.CancelledError):
+                # Cancellation is not a failed result for the UI to display.
                 return
             except Exception as e:  # noqa: BLE001 - forwarded to callback
                 result = e
-            GLib.idle_add(callback, result)
+
+            def deliver():
+                if not self._shutdown:
+                    callback(result)
+                return GLib.SOURCE_REMOVE
+
+            GLib.idle_add(deliver)
 
         future.add_done_callback(_on_done)
         return future
@@ -66,21 +80,24 @@ class AsyncBridge:
         then stops the loop and joins the thread. Bounded: waits at most a
         short timeout for the loop to wind down. Safe to call more than once.
         """
-        if self._shutdown:
-            return
-        self._shutdown = True
+        with self._lifecycle_lock:
+            if self._shutdown:
+                return
+            self._shutdown = True
         if not self._thread.is_alive():
             return
 
         async def _cancel_pending() -> None:
             pending = [
-                task for task in asyncio.all_tasks()
+                task
+                for task in asyncio.all_tasks()
                 if task is not asyncio.current_task()
             ]
             for task in pending:
                 task.cancel()
             if pending:
                 await asyncio.gather(*pending, return_exceptions=True)
+            await self._loop.shutdown_asyncgens()
 
         cancel = asyncio.run_coroutine_threadsafe(_cancel_pending(), self._loop)
         try:

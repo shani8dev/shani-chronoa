@@ -63,7 +63,15 @@ class FakeBus:
         self.address = address
         self.previous_address = os.environ.get("DBUS_SESSION_BUS_ADDRESS")
         os.environ["DBUS_SESSION_BUS_ADDRESS"] = address
-        self.connection = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        # GTK shutdown tests can already hold Gio's process-wide session
+        # connection. Connect to the fixture's address explicitly.
+        self.connection = Gio.DBusConnection.new_for_address_sync(
+            address,
+            Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT
+            | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,
+            None,
+            None,
+        )
         while time.monotonic() < deadline:
             if self.has_owner():
                 break
@@ -135,6 +143,7 @@ class FakeBus:
         return bool(GLib.MainContext.default().iteration(False))
 
     def close(self) -> None:
+        self.connection.close_sync(None)
         self.proc.terminate()
         try:
             self.proc.wait(timeout=5)

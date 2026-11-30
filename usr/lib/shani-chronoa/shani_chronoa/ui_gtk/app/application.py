@@ -336,16 +336,16 @@ class ChronoaApplication(VoiceMixin, BrainMixin, ConversationMixin, DesktopInteg
         scheduler = getattr(self, "sense_scheduler", None)
         if scheduler is not None:
             scheduler.stop()
+        agent = getattr(self, "_agent", None)
+        if agent is not None:
+            agent.unexport()
+            self._agent = None
         # Stop the AsyncBridge last: it may still be running an in-flight
         # transcription/TTS/assistant coroutine scheduled by the components
         # above. shutdown() cancels pending coroutines and joins the thread
         # (bounded), so no bridge work is abandoned and the GTK app does not
         # hang on exit.
         self._async.shutdown()
-        agent = getattr(self, "_agent", None)
-        if agent is not None:
-            agent.unexport()
-            self._agent = None
         # Explicit class-qualified chain-up, matching do_startup() above -
         # this build's super().do_shutdown() has the same zero-arg vfunc
         # mismatch that crashed do_startup() before it was fixed the same way.

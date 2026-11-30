@@ -252,6 +252,23 @@ def _pump_until(predicate):
         time.sleep(0.005)
 
 
+def test_unexport_refuses_pending_approvals_and_new_turns():
+    app = _App()
+    service = _service(app)
+    turn_id = _call(service, "Turn", "question").value[0]
+    done, resolve = agent_service.ask_bridge.make_event()
+    service.register(turn_id, done, resolve)
+
+    service.unexport()
+
+    assert done.is_set() and done.chronoa_answer == ""
+    assert _call(service, "Approve", turn_id, "Allow").value == (False,)
+    assert _call(service, "Turn", "next").error[0].endswith("Stopping")
+    late, resolve_late = agent_service.ask_bridge.make_event()
+    service.register(turn_id, late, resolve_late)
+    assert late.is_set() and late.chronoa_answer == ""
+
+
 def test_cancel_of_an_unknown_turn_is_a_plain_false():
     service = _service()
     assert _call(service, "Cancel", "turn-nope").value == (False,)
