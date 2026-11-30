@@ -23,3 +23,5 @@ cache/
 
 # Android build output (APKs, classes, dex) - rebuilt by build.sh
 android/*/build/
+.codegraph/
+graphify-out/
