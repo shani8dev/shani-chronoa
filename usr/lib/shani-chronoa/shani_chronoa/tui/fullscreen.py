@@ -32,6 +32,7 @@ class Screen:
         self._fd = fd if fd is not None else sys.stdin.fileno()
         self._saved = None
         self._in_alternate = False
+        self._next_byte = b""
 
     @property
     def isatty(self) -> bool:
@@ -122,9 +123,15 @@ class Screen:
         results can be drawn without waiting for a keystroke. The legacy
         caller keeps the blocking default.
         """
-        if timeout is not None and not select.select([self._fd], [], [], timeout)[0]:
-            return "idle"
-        first = os.read(self._fd, 1)
+        if self._next_byte:
+            first, self._next_byte = self._next_byte, b""
+        else:
+            if (
+                timeout is not None
+                and not select.select([self._fd], [], [], timeout)[0]
+            ):
+                return "idle"
+            first = os.read(self._fd, 1)
         if not first:
             return "eof"
         if first in (b"\r", b"\n"):
@@ -137,11 +144,14 @@ class Screen:
             return "backspace"
         if first == b"\t":
             return "tab"
+        if first == b"\x00":  # Ctrl+Space: complete without moving pane focus
+            return "complete"
         if first == b"\x1b":
             if not select.select([self._fd], [], [], 0.05)[0]:
                 return "escape"
             second = os.read(self._fd, 1)
             if second != b"[":
+                self._next_byte = second
                 return "escape"
             third = os.read(self._fd, 1)
             if third == b"Z":
@@ -194,17 +204,23 @@ class LineEditor:
         self.cursor = 0
         self.history: List[str] = list(history or [])
         self._index = len(self.history)  # first Up recalls the newest line
+        self.matches: List[str] = []
+        self.match_index = 0
+        self._match_start = self._match_end = 0
 
     def insert(self, chars: str) -> None:
+        self.matches = []
         self.value = self.value[: self.cursor] + chars + self.value[self.cursor :]
         self.cursor += len(chars)
 
     def backspace(self) -> None:
+        self.matches = []
         if self.cursor:
             self.cursor -= 1
             self.value = self.value[: self.cursor] + self.value[self.cursor + 1 :]
 
     def move(self, action: str) -> None:
+        self.matches = []
         if action == "left":
             self.cursor = max(0, self.cursor - 1)
         elif action == "right":
@@ -220,69 +236,104 @@ class LineEditor:
         self._index = max(
             0, min(len(self.history), self._index + (-1 if action == "up" else 1))
         )
-        self.value = (
-            self.history[self._index] if self._index < len(self.history) else ""
-        )
-        self.cursor = len(self.value)
+        self.set(self.history[self._index] if self._index < len(self.history) else "")
 
     def take(self) -> str:
         line = self.value
         if line.strip():
             self.history.append(line)
         self._index = len(self.history)
-        self.value, self.cursor = "", 0
+        self.set("")
         return line
 
     def complete(self) -> List[str]:
         """Replace the current token with the common completion; return matches."""
         from shani_chronoa.tui import commands
 
-        token_start = max(self.value.rfind(" "), self.value.rfind("\t")) + 1
-        token = self.value[token_start:]
-        if token.startswith("/"):
-            matches = commands.completions(token)
-        elif "@" in token:
+        left = self.value[: self.cursor]
+        token_start = max(left.rfind(" "), left.rfind("\t")) + 1
+        token = left[token_start:]
+        if token.startswith("@"):
             matches = commands.path_completions(token)
-            token_start += token.rfind("@") + 1
+            token_start += 1
+        elif left.lstrip().startswith("/"):
+            token_start = len(left) - len(left.lstrip())
+            matches = commands.completions(left[token_start:])
         else:
             return []
         if not matches:
             return []
-        common = os.path.commonprefix(matches)
-        if len(matches) == 1 and not common.endswith(" "):
-            common += " "
-        self.value = self.value[:token_start] + common
-        self.cursor = len(self.value)
-        self.matches = matches
-        self._match_index = 0
+        self._match_start = token_start
+        tail = self.value[self.cursor :]
+        self._match_end = (
+            self.cursor + len(tail.split(maxsplit=1)[0])
+            if tail and not tail[0].isspace()
+            else self.cursor
+        )
+        self._fill(os.path.commonprefix(matches), complete=len(matches) == 1)
+        self.matches = matches if len(matches) > 1 else []
+        self.match_index = -1
         return matches
+
+    def _fill(self, text: str, *, complete: bool) -> None:
+        suffix = self.value[self._match_end :]
+        if complete and not text.endswith(("/", " ")) and not suffix:
+            text += " "
+        self.value = self.value[: self._match_start] + text + suffix
+        self.cursor = self._match_end = self._match_start + len(text)
 
     def set(self, value: str) -> None:
         """Prefill the input line from a sidebar row or the palette."""
         self.value = str(value)
         self.cursor = len(self.value)
         self.matches = []
-        self._match_index = 0
+        self.match_index = 0
 
     def complete_next(self) -> "list[str]":
         """Cycle a completion popup instead of committing its common prefix."""
-        if not getattr(self, "matches", None):
+        if not self.matches:
             return self.complete()
-        token_start = max(self.value.rfind(" "), self.value.rfind("\t")) + 1
-        self._match_index = (self._match_index + 1) % len(self.matches)
-        self.value = self.value[:token_start] + self.matches[self._match_index] + " "
-        self.cursor = len(self.value)
+        self.match_index = (self.match_index + 1) % len(self.matches)
+        self._fill(self.matches[self.match_index], complete=True)
         return self.matches
 
 
 class Transcript:
-    """A TextIO the existing renderer and commands can write into."""
+    """Command output and typed conversation blocks for the full-screen view."""
 
     def __init__(self, app) -> None:
         self.app = app
         self.lines: List[str] = []
-        self.marks: List[tuple] = []
+        self.kinds: dict[int, str] = {}
+        self.reply = ""
         self._partial = ""
+
+    def append(self, kind: str, text: str) -> None:
+        self.kinds[len(self.lines)] = kind
+        self.lines.append(text)
+
+    def finish_reply(self) -> None:
+        if self.reply:
+            self.append("reply", self.reply)
+            self.reply = ""
+
+    def event(self, event: dict) -> None:
+        kind = event.get("event")
+        text = str(event.get("text") or "")
+        if kind == "reply":
+            self.reply += text
+        elif kind == "done":
+            self.finish_reply()
+        elif kind in ("tool", "tool_done", "error", "notice", "approval", "selection"):
+            self.finish_reply()
+            if kind == "tool_done":
+                kind = "success" if event.get("ok") else "error"
+                if kind == "success":
+                    text = str(event.get("tool") or "Tool completed")
+                else:
+                    text = text or "Tool failed"
+            if text:
+                self.append(kind, text)
 
     def write(self, text: str) -> int:
         text = str(text)
@@ -312,10 +363,6 @@ class Transcript:
             self.lines.append(self._partial.rstrip("\r"))
             self._partial = ""
             self.app.dirty = True
-
-    def append_mark(self, kind: str, start: int, end: int) -> None:
-        """Record which transcript rows belong to a tool card or approval."""
-        self.marks.append((kind, start, end))
 
     def isatty(self) -> bool:
         return False

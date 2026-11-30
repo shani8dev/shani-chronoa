@@ -9,9 +9,19 @@ from __future__ import annotations
 
 from typing import Any, Optional, TextIO
 
-from shani_chronoa.tui.layout import Rect
+from shani_chronoa.tui.layout import Rect, cell_width, clip, columns
 
-_STYLES = {"bold": "\x1b[1m", "dim": "\x1b[2m"}
+_STYLES = {
+    "bold": "\x1b[1m",
+    "dim": "\x1b[2m",
+    "accent": "\x1b[1;36m",
+    "success": "\x1b[32m",
+    "warning": "\x1b[1;33m",
+    "error": "\x1b[1;31m",
+    "code": "\x1b[36m",
+    "italic": "\x1b[3m",
+    "selected": "\x1b[1;7m",
+}
 _RESET = "\x1b[0m"
 
 
@@ -31,7 +41,7 @@ class Canvas:
         self.rows = max(0, int(rows))
         self.cols = max(0, int(cols))
         self.color = bool(color)
-        self._cells: list[list[tuple[str, str]]] = []
+        self._cells: list[list[tuple[Optional[str], str]]] = []
         self.clear()
 
     def clear(self) -> None:
@@ -51,24 +61,44 @@ class Canvas:
             return
         code = self._code(style) if self.color else ""
         cells = self._cells[row]
-        for offset, character in enumerate(sanitize(value)):
-            target = col + offset
-            if 0 <= target < self.cols:
-                cells[target] = (character, code)
+        lead = None
+        for character in sanitize(value):
+            width = cell_width(character)
+            if not width:
+                if lead is not None:
+                    glyph, glyph_style = cells[lead]
+                    cells[lead] = ((glyph or "") + character, glyph_style)
+                continue
+            lead = None
+            if col + width > self.cols:
+                break
+            if col >= 0:
+                for target in range(col, col + width):
+                    if cells[target][0] is None:
+                        cells[target - 1] = (" ", "")
+                    if target + 1 < self.cols and cells[target + 1][0] is None:
+                        cells[target + 1] = (" ", "")
+                cells[col] = (character, code)
+                if width == 2:
+                    cells[col + 1] = (None, code)
+                lead = col
+            col += width
 
-    def box(self, rect: Rect, title: str) -> None:
+    def box(self, rect: Rect, title: str, style: str = "") -> None:
         """Draw a Unicode-bordered box with an optional top-border title."""
         if rect.w < 2 or rect.h < 2:
             return
         inner = rect.w - 2
         prefix = " " + sanitize(title) + " " if title else ""
-        prefix = prefix[:inner]
-        self.text(rect.y, rect.x, "┌" + prefix + "─" * (inner - len(prefix)) + "┐")
+        prefix = clip(prefix, inner)
+        self.text(
+            rect.y, rect.x, "┌" + prefix + "─" * (inner - columns(prefix)) + "┐", style
+        )
         for offset in range(1, rect.h - 1):
-            self.text(rect.y + offset, rect.x, "│" + " " * inner + "│")
-        self.text(rect.y + rect.h - 1, rect.x, "└" + "─" * inner + "┘")
+            self.text(rect.y + offset, rect.x, "│" + " " * inner + "│", style)
+        self.text(rect.y + rect.h - 1, rect.x, "└" + "─" * inner + "┘", style)
 
-    def _render_row(self, row: list[tuple[str, str]]) -> str:
+    def _render_row(self, row: list[tuple[Optional[str], str]]) -> str:
         parts: list[str] = []
         run = ""
         run_style = row[0][1] if row else ""
@@ -77,7 +107,7 @@ class Canvas:
                 if run:
                     parts.append(run_style + run + _RESET if run_style else run)
                 run, run_style = "", style
-            run += character
+            run += character or ""
         if run:
             parts.append(run_style + run + _RESET if run_style else run)
         return "".join(parts)

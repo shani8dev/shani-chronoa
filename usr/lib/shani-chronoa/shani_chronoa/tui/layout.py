@@ -7,6 +7,7 @@ zero-based, with w/h==0 meaning "not present".
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 
 
@@ -16,6 +17,26 @@ class Rect:
     y: int
     w: int
     h: int
+
+
+def cell_width(character: str) -> int:
+    if unicodedata.category(character) in ("Mn", "Me", "Cf"):
+        return 0
+    return 2 if unicodedata.east_asian_width(character) in ("W", "F") else 1
+
+
+def columns(text: str) -> int:
+    return sum(map(cell_width, text))
+
+
+def clip(text: str, width: int) -> str:
+    """Fit text to a pane without splitting a double-width terminal cell."""
+    used = 0
+    for index, char in enumerate(text):
+        used += cell_width(char)
+        if used > width:
+            return text[:index]
+    return text
 
 
 def layout(
@@ -82,15 +103,16 @@ def wrap(text: str, width: int) -> list[str]:
             continue
         line = ""
         for word in words:
-            while len(word) > width:
+            while columns(word) > width:
                 if line:
                     lines.append(line)
                     line = ""
-                lines.append(word[:width])
-                word = word[width:]
+                piece = clip(word, width)
+                lines.append(piece or "�")
+                word = word[max(1, len(piece)) :]
             if not line:
                 line = word
-            elif len(line) + 1 + len(word) <= width:
+            elif columns(line) + 1 + columns(word) <= width:
                 line += " " + word
             else:
                 lines.append(line)

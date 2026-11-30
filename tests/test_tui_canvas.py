@@ -33,6 +33,16 @@ def test_text_clips_to_grid():
     assert canvas.diff(None) == [(0, "  AB"), (1, "    ")]
 
 
+def test_wide_and_combining_characters_keep_pane_edges_aligned():
+    canvas = Canvas(1, 7)
+    canvas.text(0, 0, "│ 界e\u0301 │")
+    assert canvas.diff(None) == [(0, "│ 界e\u0301 │")]
+    canvas.text(0, 3, "!")
+    assert canvas.diff(None) == [(0, "│  !e\u0301 │")]
+    canvas.text(0, 6, "界")
+    assert canvas.diff(None) == [(0, "│  !e\u0301 │")]
+
+
 def test_diff_emits_only_changed_rows():
     canvas = Canvas(3, 5)
     canvas.text(0, 0, "hello")

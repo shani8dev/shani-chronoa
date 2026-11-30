@@ -50,6 +50,22 @@ def test_editor_completes_slash_and_path_tokens():
     assert isinstance(matches, list)
 
 
+def test_editor_completion_keeps_the_attachment_marker_and_text_after_cursor(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        commands, "path_completions", lambda _: ["report.md", "review.md"]
+    )
+    editor = fullscreen.LineEditor()
+    editor.set("Read @re today")
+    editor.cursor = len("Read @re")
+    assert editor.complete() == ["report.md", "review.md"]
+    editor.complete_next()
+    assert editor.value == "Read @report.md today"
+    editor.complete_next()
+    assert editor.value == "Read @review.md today"
+
+
 def test_screen_draw_repaints_header_body_and_input():
     stream = io.StringIO()
     screen = fullscreen.Screen(stream=stream, fd=0)

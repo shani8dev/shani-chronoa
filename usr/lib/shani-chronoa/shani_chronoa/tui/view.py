@@ -9,11 +9,11 @@ method and no dependency beyond the standard library.
 
 from __future__ import annotations
 
-import os
+from collections import deque
 from typing import Optional
 
-from shani_chronoa.tui import commands, layout, modal, panels
-from shani_chronoa.tui.canvas import Canvas
+from shani_chronoa.tui import chat, commands, layout, modal, panels
+from shani_chronoa.tui.canvas import Canvas, sanitize
 from shani_chronoa.tui.fullscreen import PROMPT
 from shani_chronoa.tui.loader import PanelLoader
 from shani_chronoa.tui.palette import Palette
@@ -32,6 +32,7 @@ DETAIL_SECTIONS = (
     "senses",
 )
 _SIDEBAR_COMMANDS = ("/conversations ", "/skills ", "/models ", "/status ")
+_SIDEBAR_TITLES = ("CONVERSATIONS", "SKILLS", "MODELS", "STATUS")
 _FOCUS = ("input", "sidebar", "detail")
 
 
@@ -43,7 +44,6 @@ class FullScreenView:
         self.screen = screen
         self.stream = stream
         self.color = color
-        self.canvas: Optional[Canvas] = None
         self.rects: dict = {}
         self.focus = "input"
         self.scroll = 0
@@ -60,6 +60,7 @@ class FullScreenView:
         self.dirty = True
         self._size = (0, 0)
         self._answer = None
+        self._pending_keys: deque[str] = deque()
 
     # -- lifecycle --------------------------------------------------------
 
@@ -101,6 +102,8 @@ class FullScreenView:
             self.screen.on_resize()
         rects = layout.layout(width, height, detail_open=self.detail_open)
         self.rects = rects
+        if self.focus == "sidebar" and not rects["sidebar"].w:
+            self.focus = "input"
         canvas = Canvas(height, width, color=self.color)
         self._draw_header(canvas, rects["header"], width)
         self._draw_sidebar(canvas, rects["sidebar"])
@@ -108,39 +111,33 @@ class FullScreenView:
         if self.detail_open and rects["detail"].w:
             self._draw_detail(canvas, rects["detail"])
         input_rect = rects["input"]
-        canvas.text(
-            input_rect.y,
-            input_rect.x,
-            PROMPT + self.app.editor.value[: max(0, input_rect.w - len(PROMPT))],
-        )
-        canvas.text(
-            rects["footer"].y,
-            rects["footer"].x,
-            "/help commands · @file attach · /quit exit · Tab focus · PgUp/PgDn scroll",
-        )
+        row, col = self._draw_input(canvas, input_rect)
+        self._draw_footer(canvas, rects["footer"])
         if self.completion and self.focus == "input" and self.modal is None:
             self._draw_completion(canvas, input_rect)
         if self.palette is not None:
+            margin = min(8, width // 6)
             self.palette.render(
                 canvas,
-                layout.Rect(
-                    min(8, max(0, width // 6)),
-                    2,
-                    max(20, width - 2 * min(8, max(0, width // 6))),
-                    min(14, max(4, height - 6)),
-                ),
+                layout.Rect(margin, 1, width - 2 * margin, min(15, height - 3)),
                 self.palette_query,
                 self.palette.index,
             )
         if self.modal is not None:
-            self.modal.render(canvas, rects["chat"])
-        row = input_rect.y
-        col = (
-            input_rect.x
-            + len(PROMPT)
-            + min(self.app.editor.cursor, input_rect.w - len(PROMPT))
+            region = (
+                layout.Rect(0, 1, width, height - 3)
+                if height >= 9
+                else layout.Rect(0, 0, width, height)
+            )
+            margin = max(0, (width - 86) // 2)
+            self.modal.render(
+                canvas, layout.Rect(margin, region.y, width - 2 * margin, region.h)
+            )
+        cursor = (
+            (row, col)
+            if self.focus == "input" and self.modal is None and self.palette is None
+            else None
         )
-        cursor = (row, col) if self.focus == "input" and self.modal is None else None
         self.screen.commit(
             canvas,
             cursor=cursor,
@@ -150,49 +147,143 @@ class FullScreenView:
         self.dirty = False
 
     def _draw_header(self, canvas, rect, width: int) -> None:
-        text = (
-            f" Chronoa · {self.app.model} · {self.app.state} · focus: {self.focus}"
-            "    Ctrl+P palette · Ctrl+O details"
+        brand = " Chronoa "
+        state = sanitize(self.app.state)
+        status = f" {state} · focus: {self.focus} "
+        if layout.columns(brand + status) > width:
+            status = " " + state
+        status = layout.clip(status, width - len(brand))
+        status_col = width - layout.columns(status)
+        canvas.text(rect.y, rect.x, brand, "accent")
+        model = layout.clip(" " + sanitize(self.app.model), status_col - len(brand))
+        canvas.text(rect.y, rect.x + len(brand), model, "dim")
+        canvas.text(
+            rect.y, status_col, status, "success" if state == "ready" else "warning"
         )
-        canvas.text(rect.y, rect.x, text[:width])
+
+    def _draw_input(self, canvas, rect):
+        editor = self.app.editor
+        before = sanitize(editor.value[: editor.cursor])
+        after = sanitize(editor.value[editor.cursor :])
+        width = rect.w - len(PROMPT)
+        visible_cols = 0
+        start = len(before)
+        while start and visible_cols + layout.cell_width(before[start - 1]) < width:
+            start -= 1
+            visible_cols += layout.cell_width(before[start])
+        tail = before[start:]
+        canvas.text(rect.y, rect.x, PROMPT, "accent")
+        if not editor.value:
+            hint = (
+                "Working… Ctrl+C to cancel"
+                if self.app.session
+                else "Ask Chronoa or type /"
+            )
+            canvas.text(rect.y, rect.x + len(PROMPT), layout.clip(hint, width), "dim")
+        else:
+            canvas.text(rect.y, rect.x + len(PROMPT), layout.clip(tail + after, width))
+        return rect.y, rect.x + len(PROMPT) + visible_cols
+
+    def _draw_footer(self, canvas, rect) -> None:
+        if self.palette is not None:
+            hint = "↑↓ choose · Enter fill prompt · Esc close"
+        elif self.focus == "sidebar":
+            hint = "↑↓ select section · Enter fill prompt · Tab focus · Esc return"
+        elif self.focus == "detail":
+            hint = "←→ section · ↑↓ scroll · Ctrl+O close · Tab focus"
+        elif self.app.session:
+            hint = "Ctrl+C cancel · PgUp/PgDn scroll"
+        elif self.app.editor.value.startswith("/") or "@" in self.app.editor.value:
+            hint = "Ctrl+Space complete · Enter send · Ctrl+P palette"
+        else:
+            hint = "/help commands · Ctrl+P palette"
+            if rect.w >= 55:
+                hint += " · Ctrl+O details"
+            if rect.w >= 84:
+                hint = "/help commands · Ctrl+P palette · Ctrl+O details · @file attach · Tab focus · PgUp/PgDn scroll"
+            if rect.w >= 119:
+                hint += " · Ctrl+Space complete"
+        canvas.text(rect.y, rect.x, layout.clip(hint, rect.w), "dim")
 
     def _draw_sidebar(self, canvas, rect) -> None:
         if not rect.w:
             return
-        canvas.box(rect, "CHRONOA")
+        canvas.box(rect, "WORKSPACE", "accent" if self.focus == "sidebar" else "dim")
         lines = panels.sidebar_lines(self.loader, rect.w - 2)
-        for offset, line in enumerate(lines[: max(0, rect.h - 2)]):
-            canvas.text(rect.y + 1 + offset, rect.x + 1, line)
+        viewport = max(0, rect.h - 2)
+        title = _SIDEBAR_TITLES[self.sidebar_index]
+        start = (
+            lines.index(title)
+            if self.focus == "sidebar" and title in lines[viewport:]
+            else 0
+        )
+        for offset, line in enumerate(lines[start : start + viewport]):
+            selected = self.focus == "sidebar" and line == title
+            style = (
+                "selected" if selected else "accent" if line in _SIDEBAR_TITLES else ""
+            )
+            value = "› " + line if selected else line
+            canvas.text(
+                rect.y + 1 + offset, rect.x + 1, layout.clip(value, rect.w - 2), style
+            )
 
     def _draw_chat(self, canvas, rect) -> None:
-        canvas.box(rect, "CHAT")
         viewport = max(1, rect.h - 2)
-        total = len(self.app.transcript.lines)
-        self.scroll = min(max(self.scroll, 0), max(0, total - viewport))
+        width = max(2, rect.w - 4)
+        transcript = self.app.transcript
+        rows = []
+        for index, block in enumerate(transcript.lines):
+            kind = transcript.kinds.get(index, "")
+            if kind in ("user", "reply") and rows:
+                rows.append(())
+            rows.extend(chat.rows(kind, block, width))
+        if transcript.reply:
+            if rows:
+                rows.append(())
+            rows.extend(chat.render("reply", transcript.reply, width))
+        total = len(rows)
+        self.scroll = layout.clamp_scroll(total, viewport, self.scroll)
+        title = f"CHAT · {self.scroll} lines above latest" if self.scroll else "CHAT"
+        canvas.box(rect, title, "accent" if self.focus == "input" else "dim")
         start = max(0, total - viewport - self.scroll)
-        for offset, line in enumerate(
-            self.app.transcript.lines[start : start + viewport]
-        ):
-            canvas.text(rect.y + 1 + offset, rect.x + 1, line[: max(0, rect.w - 2)])
+        for offset, line in enumerate(rows[start : start + viewport]):
+            col = rect.x + 2
+            for text, style in line:
+                canvas.text(rect.y + 1 + offset, col, text, style)
+                col += layout.columns(text)
 
     def _draw_detail(self, canvas, rect) -> None:
-        canvas.box(rect, self.detail_section.upper())
+        canvas.box(
+            rect,
+            self.detail_section.upper(),
+            "accent" if self.focus == "detail" else "dim",
+        )
         entry = self.loader.snapshot(self.detail_section)
         data = entry.get("data") if isinstance(entry, dict) else None
         if entry and entry.get("error"):
             data = {"error": entry["error"]}
         lines = panels.detail_lines(self.detail_section, data, rect.w - 2)
+        if data is not None:
+            lines = lines[1:]
         viewport = max(1, rect.h - 2)
         start = max(0, min(self.detail_scroll, max(0, len(lines) - viewport)))
         for offset, line in enumerate(lines[start : start + viewport]):
             canvas.text(rect.y + 1 + offset, rect.x + 1, line)
 
     def _draw_completion(self, canvas, input_rect) -> None:
-        height = min(5, len(self.completion))
+        height = min(5, len(self.completion), max(0, input_rect.y - 2))
         top = max(1, input_rect.y - height - 1)
-        for index, match in enumerate(self.completion[:height]):
+        start = max(0, self.completion_index - height + 1)
+        for offset, match in enumerate(self.completion[start : start + height]):
+            index = start + offset
             marker = "›" if index == self.completion_index else " "
-            canvas.text(top + index, input_rect.x, f"{marker} {match}"[: input_rect.w])
+            value = layout.clip(f"{marker} {match}", input_rect.w)
+            canvas.text(
+                top + offset,
+                input_rect.x,
+                value,
+                "selected" if index == self.completion_index else "accent",
+            )
 
     # -- key routing ------------------------------------------------------
 
@@ -208,9 +299,13 @@ class FullScreenView:
                     if isinstance(items, dict) and items.get("llm_model"):
                         self.app.model = str(items["llm_model"])
                     self.dirty = True
-                if self.dirty:
+                if self.dirty or self.screen.size() != self._size:
                     self.draw()
-                action = self.screen.read_key(timeout=0.1)
+                action = (
+                    self._pending_keys.popleft()
+                    if self._pending_keys
+                    else self.screen.read_key(timeout=0.1)
+                )
                 if action == "eof":
                     break
                 if action == "idle":
@@ -219,6 +314,23 @@ class FullScreenView:
         finally:
             self.exit()
         return 0
+
+    def during_turn(self) -> None:
+        action = self.screen.read_key(timeout=0)
+        if action == "interrupt":
+            turn = self.app.session.current_turn
+            if turn and self.app.client.cancel(turn):
+                self.app.transcript.append("notice", "Turn cancelled.")
+                self.dirty = True
+        elif action in ("pageup", "pagedown"):
+            self.scroll = max(0, self.scroll + (10 if action == "pageup" else -10))
+            self.dirty = True
+        elif action != "idle" and (
+            action != "eof" or not self._pending_keys or self._pending_keys[-1] != "eof"
+        ):
+            self._pending_keys.append(action)
+        if self.dirty or self.screen.size() != self._size:
+            self.draw()
 
     def handle(self, action: str) -> None:
         if self.modal is not None:
@@ -233,12 +345,18 @@ class FullScreenView:
             return
         if action in ("tab", "shift_tab"):
             delta = 1 if action == "tab" else -1
-            self.focus = _FOCUS[(_FOCUS.index(self.focus) + delta) % len(_FOCUS)]
-            if self.focus == "detail" and not self.detail_open:
-                self.focus = "input" if delta == -1 else "detail"
-                self.detail_open = self.focus == "detail"
-                if self.detail_open:
+            focusable = _FOCUS if self.rects["sidebar"].w else ("input", "detail")
+            self.focus = focusable[
+                (focusable.index(self.focus) + delta) % len(focusable)
+            ]
+            if self.focus == "detail":
+                if delta == -1 and not self.detail_open:
+                    self.focus = focusable[-2]
+                else:
+                    self.detail_open = True
                     self.loader.request(self.detail_section)
+            elif self._size[0] < 100:
+                self.detail_open = False
             self.dirty = True
             return
         if action == "control:p":
@@ -278,23 +396,26 @@ class FullScreenView:
         self.dirty = True
 
     def _handle_sidebar(self, action: str) -> None:
-        if action in ("up", "down"):
-            self.sidebar_index = max(
-                0, self.sidebar_index + (-1 if action == "up" else 1)
+        offsets = {"up": -1, "down": 1, "pageup": -5, "pagedown": 5}
+        if action in offsets:
+            self.sidebar_index = min(
+                len(_SIDEBAR_COMMANDS) - 1, max(0, self.sidebar_index + offsets[action])
             )
         elif action == "enter":
-            index = min(self.sidebar_index, len(_SIDEBAR_COMMANDS) - 1)
-            self.app.editor.set(_SIDEBAR_COMMANDS[index])
+            self.app.editor.set(_SIDEBAR_COMMANDS[self.sidebar_index])
             self.focus = "input"
-        elif action in ("pageup", "pagedown"):
-            self.sidebar_index = max(
-                0, self.sidebar_index + (-5 if action == "pageup" else 5)
-            )
         elif action == "escape":
             self.focus = "input"
 
     def _handle_detail(self, action: str) -> None:
-        if action in ("up", "down"):
+        if action in ("left", "right"):
+            index = DETAIL_SECTIONS.index(self.detail_section)
+            self.detail_section = DETAIL_SECTIONS[
+                (index + (-1 if action == "left" else 1)) % len(DETAIL_SECTIONS)
+            ]
+            self.detail_scroll = 0
+            self.loader.request(self.detail_section)
+        elif action in ("up", "down"):
             self.detail_scroll = max(
                 0, self.detail_scroll + (-1 if action == "up" else 1)
             )
@@ -304,6 +425,8 @@ class FullScreenView:
             )
         elif action == "escape":
             self.focus = "input"
+            if self._size[0] < 100:
+                self.detail_open = False
 
     def _handle_input(self, action: str) -> None:
         editor = self.app.editor
@@ -311,29 +434,33 @@ class FullScreenView:
             line = editor.take()
             self.completion = []
             if line.strip():
-                self.app.transcript.lines.append(PROMPT + line)
+                self.app.transcript.append("user", line)
                 self.scroll = 0
                 self.app.handle(line)
         elif action == "interrupt":
             turn = self.app.session.current_turn if self.app.session else ""
             if turn and self.app.client.cancel(turn):
-                self.app.transcript.lines.append("Turn cancelled.")
+                self.app.transcript.append("notice", "Turn cancelled.")
             else:
                 editor.value, editor.cursor = "", 0
         elif action == "backspace":
+            self.completion = []
             editor.backspace()
         elif action.startswith("text:"):
+            self.completion = []
             editor.insert(action[5:])
         elif action in ("left", "right", "home", "end"):
+            self.completion = []
             editor.move(action)
         elif action in ("up", "down"):
+            self.completion = []
             editor.recall(action)
         elif action in ("pageup", "pagedown"):
-            self.scroll = max(0, self.scroll + (-10 if action == "pageup" else 10))
-        elif action == "tab":
+            self.scroll = max(0, self.scroll + (10 if action == "pageup" else -10))
+        elif action == "complete":
             matches = editor.complete_next()
             self.completion = matches if len(matches) > 1 else []
-            self.completion_index = 0
+            self.completion_index = max(0, editor.match_index)
         elif action == "escape":
             self.completion = []
         elif action == "control":
@@ -346,7 +473,7 @@ class FullScreenView:
         self._answer = None
         self.dirty = True
         while self._answer is None and not self.app.stop:
-            if self.dirty:
+            if self.dirty or self.screen.size() != self._size:
                 self.draw()
             action = self.screen.read_key(timeout=0.1)
             if action == "eof":

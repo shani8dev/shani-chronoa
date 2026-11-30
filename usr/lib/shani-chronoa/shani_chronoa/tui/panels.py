@@ -9,6 +9,7 @@ use, then sanitised and clipped for the terminal. One sanitizer comes from
 from __future__ import annotations
 
 from shani_chronoa.tui import display
+from shani_chronoa.tui.layout import clip, columns, wrap
 
 try:
     from shani_chronoa.tui.canvas import sanitize as _sanitize
@@ -39,6 +40,13 @@ _GROUPS = (
 )
 _GROUP_ROWS = 5
 _SECRET_KEY = ("token", "secret", "password")
+_STATUS_LABELS = {
+    "llm_model": "model",
+    "llm_installed": "local model",
+    "stt_available": "voice input",
+    "tts_engine": "voice output",
+    "privacy_mode": "privacy",
+}
 
 
 def redact(value):
@@ -75,7 +83,7 @@ def _clip(line: str, width: int) -> str:
     if width < 1:
         return ""
     line = _sanitize(line)
-    return line if len(line) <= width else line[: width - 1] + "…"
+    return line if columns(line) <= width else clip(line, width - 1) + "…"
 
 
 def panel_lines(data, width: int, *, limit: int = 30, title: str = "") -> list[str]:
@@ -92,12 +100,30 @@ def panel_lines(data, width: int, *, limit: int = 30, title: str = "") -> list[s
 
 def _rows(section: str, payload, width: int) -> list[str]:
     """Body rows of one Inventory payload, formatted by ``display.lines()``."""
-    items = payload
-    if isinstance(payload, dict) and "items" in payload:
-        items = payload["items"]
-    lines = display.lines(redact(items), section)
+    items = redact(
+        payload.get("items", payload) if isinstance(payload, dict) else payload
+    )
     if isinstance(items, list):
-        lines = lines[1:]  # drop the "section (n):" heading
+        lines = []
+        for item in items[:_GROUP_ROWS]:
+            if not isinstance(item, dict):
+                lines.append(f"  {item}")
+                continue
+            title = next(
+                (item[key] for key in display.TITLE_KEYS if item.get(key)), "item"
+            )
+            model = item.get("model")
+            lines.append(
+                f"  {title} · {model}"
+                if section == "models" and model
+                else f"  {title}"
+            )
+    else:
+        if section == "status" and isinstance(items, dict):
+            items = {
+                _STATUS_LABELS.get(key, key): value for key, value in items.items()
+            }
+        lines = display.lines(items, section)
     return [_clip(line, width) for line in lines] or ["  - none"]
 
 
@@ -127,4 +153,9 @@ def detail_lines(section: str, data, width: int) -> list[str]:
     """Render the detail pane for one section."""
     if data is None:
         return [_clip("  loading…", width)]
-    return panel_lines(data, width, title=section.replace("_", " ").upper())
+    title = _clip(section.replace("_", " ").upper(), width)
+    body = display.lines(redact(data))
+    return [
+        title,
+        *(line for source in body for line in wrap(_sanitize(source), width)),
+    ]

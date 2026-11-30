@@ -50,10 +50,12 @@ class Session:
         client: AgentClient,
         on_event: Callable[[dict], None],
         responder: Optional[Callable[[dict], str]] = None,
+        on_wait: Optional[Callable[[], None]] = None,
     ) -> None:
         self.client = client
         self.on_event = on_event
         self.responder = responder
+        self.on_wait = on_wait
         self.current_turn = ""
 
     def run_turn(self, text: str, options: Optional[dict] = None) -> dict:
@@ -68,6 +70,8 @@ class Session:
         while True:
             batch = self.client.drain()
             if not batch:
+                if self.on_wait is not None:
+                    self.on_wait()
                 if time.monotonic() > deadline:
                     error = error or "timed out waiting for the engine"
                     break
@@ -332,7 +336,10 @@ class FullScreen(Interactive):
         if self.screen.isatty:
             from shani_chronoa.tui.view import FullScreenView
 
-            self.view = FullScreenView(self, self.screen, stream or sys.stdout)
+            color = "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
+            self.view = FullScreenView(
+                self, self.screen, stream or sys.stdout, color=color
+            )
 
     def _history_lines(self) -> list:
         path = history_path()
@@ -360,20 +367,25 @@ class FullScreen(Interactive):
         return super().secret(prompt)
 
     def ask(self, text: str, options: Optional[dict] = None) -> dict:
+        if self.view is None:
+            return super().ask(text, options)
         self.state = "thinking"
+        self.view.draw()
 
         def on_event(event):
-            if os.environ.get("CHRONOA_TUI_DEBUG"):
-                with open("/tmp/opencode/fs_actions.log", "a", encoding="utf-8") as log:
-                    log.write(
-                        f"EVENT {event.get('event')} {str(event.get('text'))[:60]!r}\n"
-                    )
-            self.renderer.render_event(event)
-            self.dirty = True
-            if self.view is not None:
-                self.view.draw()
+            kind = event.get("event")
+            if kind == "state":
+                self.state = str(event.get("state") or "thinking")
+            elif kind == "reply":
+                self.state = "replying"
+            elif kind == "approval":
+                self.state = "awaiting approval"
+            self.transcript.event(event)
+            self.view.draw()
 
-        self.session = Session(self.client, on_event, self._respond)
+        self.session = Session(
+            self.client, on_event, self._respond, self.view.during_turn
+        )
         try:
             result = self.session.run_turn(text, options)
         except KeyboardInterrupt:
@@ -387,8 +399,14 @@ class FullScreen(Interactive):
                 )
             result = {"reply": "", "error": "interrupted", "turn": turn, "events": []}
         finally:
+            self.transcript.finish_reply()
             self.state = "ready"
             self.session = None
+            self.view.dirty = True
+        if result["error"] and not any(
+            e.get("event") == "error" for e in result["events"]
+        ):
+            self.transcript.append("error", result["error"])
         return result
 
     def draw(self) -> None:
@@ -409,7 +427,9 @@ class FullScreen(Interactive):
     def run(self) -> int:
         if not self.screen.isatty or self.view is None:
             return super().run()
-        self.transcript.lines.append(BANNER)
+        self.transcript.append(
+            "intro", "Ask a question or open the command palette with Ctrl+P."
+        )
         return self.view.run()
 
 

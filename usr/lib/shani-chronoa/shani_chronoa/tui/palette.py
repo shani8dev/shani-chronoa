@@ -9,6 +9,8 @@ exists.
 
 from __future__ import annotations
 
+from shani_chronoa.tui.layout import clip
+
 
 def _bounds(rect):
     if all(hasattr(rect, name) for name in ("x", "y", "w", "h")):
@@ -17,16 +19,22 @@ def _bounds(rect):
     return x, y, w, h
 
 
-def _write(canvas, row, col, value):
+def _write(canvas, row, col, value, style=""):
     draw = getattr(canvas, "text", None)
     if callable(draw):
-        draw(row, col, value)
+        if getattr(canvas, "color", False):
+            draw(row, col, value, style)
+        else:
+            draw(row, col, value)
 
 
 def _frame(canvas, rect, title):
     draw = getattr(canvas, "box", None)
     if callable(draw):
-        draw(rect, title)
+        if getattr(canvas, "color", False):
+            draw(rect, title, "accent")
+        else:
+            draw(rect, title)
 
 
 def _default_entries():
@@ -88,11 +96,14 @@ class Palette:
         if w <= 0 or h <= 0:
             return
         _frame(canvas, rect, "COMMANDS")
-        _write(canvas, y + 1, x + 1, ("> " + str(query))[: max(0, w - 2)])
-        visible = h - 2
+        _write(canvas, y + 1, x + 1, clip("> " + str(query), w - 2), "accent")
+        visible = h - 3
         if visible <= 0:
             return
         count = len(self.matches)
+        if not count:
+            _write(canvas, y + 2, x + 1, clip("No matching commands", w - 2), "dim")
+            return
         selected = min(max(0, int(index)), max(0, count - 1))
         start = max(0, min(selected, count - visible))
         for offset in range(visible):
@@ -104,4 +115,10 @@ class Palette:
             name, help = self.entries[self.matches[position]]
             marker = "› " if position == selected else "  "
             line = marker + _display(name) + "  " + help
-            _write(canvas, row, x + 1, line[: max(0, w - 2)])
+            _write(
+                canvas,
+                row,
+                x + 1,
+                clip(line, w - 2),
+                "selected" if position == selected else "",
+            )

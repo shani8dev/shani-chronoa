@@ -79,9 +79,23 @@ def test_approval_render_shows_question_options_and_hint():
     assert canvas.boxes == [(rect, "APPROVAL")]
     painted = canvas.painted()
     assert "Run the command?" in painted
+    assert "echo hi" in painted
     assert "1) Allow this once" in painted
     assert "2) Deny" in painted
     assert "choice [1]:" in painted
+
+
+def test_approval_details_can_scroll_without_hiding_the_selected_choice():
+    approval = modal.ApprovalModal(
+        dict(EVENT, detail="\n".join(f"Detail {i}" for i in range(12)))
+    )
+    approval.handle("pagedown")
+    approval.handle("down")
+    canvas = FakeCanvas()
+    approval.render(canvas, Rect(0, 0, 38, 6))
+    assert "Detail 4" in canvas.painted()
+    assert "› 2) Deny" in canvas.painted()
+    assert "PgUp/PgDn details" in canvas.painted()
 
 
 def test_approval_render_without_canvas_methods_or_options_does_not_raise():

@@ -233,6 +233,14 @@ class FakeAgent:
             queue.extend(event(turn_id, "reply", text=chunk) for chunk in ANSWER)
             queue.append(event(turn_id, "reply", text="Done."))
             queue.append(event(turn_id, "done"))
+        elif text == "markdown-demo":
+            for chunk in (
+                "## A heading\n- A **bold",
+                "** word and `code`.\n\n",
+                "```python\n    sample = 1\n```",
+            ):
+                queue.append(event(turn_id, "reply", text=chunk))
+            queue.append(event(turn_id, "done"))
         else:
             queue.extend(event(turn_id, "reply", text=chunk) for chunk in ANSWER)
             queue.append(

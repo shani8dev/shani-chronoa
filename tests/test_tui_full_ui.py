@@ -31,7 +31,7 @@ def bus():
 
 
 class Terminal:
-    def __init__(self, bus, width=100, height=30):
+    def __init__(self, bus, width=100, height=30, *, color=False):
         env = os.environ.copy()
         env.update(
             DBUS_SESSION_BUS_ADDRESS=bus.address,
@@ -41,6 +41,8 @@ class Terminal:
         )
         env.pop("WAYLAND_DISPLAY", None)
         env.pop("DISPLAY", None)
+        if color:
+            env.pop("NO_COLOR", None)
         self.master, slave = pty.openpty()
         self.resize(width, height, slave)
         self.proc = subprocess.Popen(
@@ -152,6 +154,49 @@ def test_compact_terminal_still_has_prompt(bus):
         term.until("llm model")
         term.send(b"/quit\n")
         term.until("\x1b[?1049l", timeout=5)
+        assert term.proc.wait(timeout=8) == 0
+    finally:
+        term.close()
+
+
+def test_colored_markdown_reflows_and_compact_details_can_be_closed(bus):
+    term = Terminal(bus, width=100, height=24, color=True)
+    try:
+        term.until("chronoa>")
+        term.output = ""
+        term.send(b"markdown-demo\n")
+        term.until("\x1b[36m│     sample = 1\x1b[0m")
+        term.until("ready · focus: input")
+        assert "\x1b[1mA heading\x1b[0m" in term.output
+        term.output = ""
+
+        term.resize(45, 14)
+        term.until("sample = 1")  # redraw without a key
+        assert "WORKSPACE" not in term.output
+        term.output = ""
+        term.send(b"\t\x1b[C")
+        term.until("CONVERSATIONS")
+        term.output = ""
+        term.send(b"\x1b/qui\x00")  # Esc and the next edit can arrive together
+        term.until("focus: input")
+        term.until("/quit ")
+        term.send(b"\n")
+        term.until("\x1b[?1049l")
+        assert term.proc.wait(timeout=8) == 0
+    finally:
+        term.close()
+
+
+def test_ctrl_c_cancels_a_turn_in_the_full_screen_view(bus):
+    term = Terminal(bus)
+    try:
+        term.until("chronoa>")
+        term.send(b"slow\n")
+        term.until("thinking")
+        term.send(b"\x03")
+        term.until("Turn cancelled.")
+        term.send(b"/quit\n")
+        term.until("\x1b[?1049l")
         assert term.proc.wait(timeout=8) == 0
     finally:
         term.close()
