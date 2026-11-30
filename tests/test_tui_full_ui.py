@@ -194,7 +194,7 @@ def test_ctrl_c_cancels_a_turn_in_the_full_screen_view(bus):
         term.send(b"slow\n")
         term.until("thinking")
         term.send(b"\x03")
-        term.until("Turn cancelled.")
+        term.until("Turn cancelled")
         term.send(b"/quit\n")
         term.until("\x1b[?1049l")
         assert term.proc.wait(timeout=8) == 0

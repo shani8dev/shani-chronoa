@@ -80,13 +80,27 @@ def test_engine_owns_the_agent_and_answers_a_turn(tmp_path):
     driver = tmp_path / "engine_with_stand_in.py"
     driver.write_text(
         f"""\
+import asyncio
 import sys
 sys.path.insert(0, {str(_REPO / "usr/lib/shani-chronoa")!r})
 sys.path.insert(0, {str(_REPO / "tests")!r})
 import shani_chronoa.engine as engine
+import shani_chronoa.llm_choice as llm_choice
 from test_tool_loop_continuity import _MockOllama, _final_reply
 engine.OllamaLLM = lambda **kw: _MockOllama(
     [_final_reply("hello from a headless engine")]).build()
+llm_choice.local_first = lambda ollama: (ollama, "stand-in")
+original_engine = engine.Engine
+def make_engine():
+    instance = original_engine()
+    original_handle = instance.assistant.handle
+    async def handle(text, **kwargs):
+        if text == "hold this turn":
+            await asyncio.sleep(60)
+        return await original_handle(text, **kwargs)
+    instance.assistant.handle = handle
+    return instance
+engine.Engine = make_engine
 raise SystemExit(engine.main())
 """,
         encoding="utf-8",
@@ -118,17 +132,36 @@ if not inventory:
     raise SystemExit(0)
 
 events = []
-loop = GLib.MainLoop()
 def on_signal(_proxy, _sender, _signal, params):
     event = json.loads(params.unpack()[0])
     events.append(event)
-    if event.get("event") == "done" and loop.is_running():
-        loop.quit()
 proxy.connect("g-signal", on_signal)
+
+def wait_for_done(turn):
+    deadline = time.monotonic() + 20
+    context = GLib.MainContext.default()
+    while time.monotonic() < deadline:
+        if any(e.get("event") == "done" and e.get("turn") == turn for e in events):
+            return
+        context.iteration(False)
+        time.sleep(0.005)
+
+first = proxy.call_sync("Turn", GLib.Variant("(s)", ("hold this turn",)),
+                       Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
+busy = False
+try:
+    proxy.call_sync("Turn", GLib.Variant("(s)", ("overlap",)),
+                    Gio.DBusCallFlags.NONE, 5000, None)
+except GLib.Error as exc:
+    busy = "dev.shani.chronoa.Error.Busy" in str(exc)
+cancelled = proxy.call_sync("Cancel", GLib.Variant("(s)", (first,)),
+                            Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
+wait_for_done(first)
+first_events = [e.get("event") for e in events if e.get("turn") == first]
+events.clear()
 turn = proxy.call_sync("Turn", GLib.Variant("(s)", ("say hello",)),
                        Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
-GLib.timeout_add_seconds(25, loop.quit)
-loop.run()
+wait_for_done(turn)
 proc.terminate()
 try:
     proc.communicate(timeout=10)
@@ -137,7 +170,9 @@ except subprocess.TimeoutExpired:
     proc.communicate()
 print("RESULT " + json.dumps({
     "inventory": json.loads(inventory), "turn": turn,
+    "busy": busy, "cancelled": cancelled, "first_events": first_events,
     "events": [e.get("event") for e in events],
+    "reply": "".join(e.get("text", "") for e in events if e.get("event") == "reply"),
     "turns": sorted({e.get("turn") for e in events}),
 }))
 """
@@ -145,8 +180,12 @@ print("RESULT " + json.dumps({
     result = _result(proc)
     assert "error" not in result, result
     assert result["inventory"]["section"] == "status"
+    assert result["busy"]
+    assert result["cancelled"]
+    assert result["first_events"] == ["notice", "done"]
     assert result["turn"].startswith("turn-")
-    assert "done" in result["events"]
+    assert result["reply"] == "hello from a headless engine"
+    assert result["events"].count("done") == 1
     assert result["turns"] == [result["turn"]], "events from another turn"
 
 

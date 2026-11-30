@@ -350,10 +350,16 @@ not express. They were added as **additive** methods; `Turn`, `Approve`,
 - `TurnWith(text, options_json) -> turn_id`: `options_json` may carry
   `conversation` (`""` = open one, `"new"` = fresh, id/title = resume),
   `paths` (attached file paths, using the same `attachments.block` as the GTK
-  paperclip) and `ephemeral` (a throwaway assistant with no transcript).
-- `Cancel(turn_id) -> ok`: cancels the running turn's future, resolves its
-  pending approval as no answer, and emits `notice` + `done` so any client
-  waiting on that turn can stop.
+  paperclip) and `ephemeral` (a throwaway assistant that leaves the open
+  conversation and saved transcripts alone).
+- `Cancel(turn_id) -> ok`: requests cancellation and refuses any pending
+  approval. Once the assistant has repaired the conversation, the service emits
+  a cancellation notice and one `done` event.
+
+Concurrent Agent turns and requests to resume or delete a conversation return
+`dev.shani.chronoa.Error.Busy` while the active turn is running or unwinding.
+Backends that return a complete answer send it in one `reply` event before
+`done`. Streaming backends keep their original reply chunks.
 
 **The shell's copy must gain both methods.** `shani-shell/bridge/agent_contract.py`
 is compared against this repo's contract by the shell's contract test; until it

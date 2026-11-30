@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable, Optional, TextIO
 
 from shani_chronoa.tui import approve, commands, display
-from shani_chronoa.tui.agent import AgentClient
+from shani_chronoa.tui.agent import AgentClient, AgentError
 from shani_chronoa.tui.input import Input
 
 TURN_TIMEOUT = 600.0
@@ -200,7 +200,10 @@ class Interactive:
             options["paths"] = paths
         if not text.strip():
             return
-        self.ask(text.strip(), options or None)
+        try:
+            self.ask(text.strip(), options or None)
+        except AgentError as exc:
+            print(f"error: {exc}", file=self.out)
 
     def command(self, name: str, arg: str) -> None:
         if name == "help":

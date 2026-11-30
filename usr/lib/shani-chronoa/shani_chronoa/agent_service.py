@@ -36,11 +36,13 @@ means anything if it reaches `permissions.parse_reply` unchanged.
 
 from __future__ import annotations
 
+import asyncio
 import difflib
 import json
 import logging
 import threading
 import uuid
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Callable, Optional
 
 from gi.repository import Gio, GLib
@@ -53,6 +55,17 @@ if TYPE_CHECKING:
     from shani_chronoa.ui_gtk.app.application import ChronoaApplication
 
 logger = logging.getLogger(__name__)
+
+_CANCELLED = object()
+
+
+@dataclass
+class _Turn:
+    id: str
+    task: asyncio.Task | None = None
+    cancelling: bool = False
+    close_approval: bool = False
+
 
 #: What every Write is told before its instruction. The answer is pasted back
 #: where the text was, so anything around it - a preamble, quotes, a note on
@@ -188,6 +201,7 @@ class _AgentSink(EventSink):
     def __init__(self, service: "AgentService", turn_id: str) -> None:
         self._service = service
         self._turn_id = turn_id
+        self.has_reply = False
         super().__init__(
             on_tool_start=self._on_tool_start,
             on_tool_finish=self._on_tool_finish,
@@ -208,11 +222,12 @@ class _AgentSink(EventSink):
             ensure_ascii=False,
             default=str,
         )
-        GLib.idle_add(self._service.emit_event, payload)
+        GLib.idle_add(self._service.emit_turn_event, self._turn_id, payload)
 
     # -- core events, one wire event each -------------------------------
 
     def _on_text(self, text: str) -> None:
+        self.has_reply = self.has_reply or bool(text)
         self._emit("reply", text=text)
 
     def _on_tool_start(self, name: str, arguments: dict) -> None:
@@ -250,6 +265,8 @@ class _AgentSink(EventSink):
         """Emit an approval, register it, and return the wait `ask()` uses."""
         done, resolve = ask_bridge.make_event()
         stale = self._service.register(self._turn_id, done, resolve)
+        if done.is_set():
+            return done, resolve
         # A second question for one turn: the tool loop asks one at a time, so
         # the earlier wait is stale. Wake it rather than leaving it to time out,
         # and take its card down before drawing the new one - both are the same
@@ -281,9 +298,7 @@ class AgentService:
     def __init__(self, app: "ChronoaApplication") -> None:
         self._app = app
         self._pending: "dict[str, tuple[threading.Event, Callable[[str], None]]]" = {}
-        #: Turn id -> the AsyncBridge future, so `Cancel` can stop a running
-        #: turn instead of only telling the client to stop listening.
-        self._futures: "dict[str, object]" = {}
+        self._turn: _Turn | None = None
         self._lock = threading.Lock()
         self._owner = None
         self._registration = None
@@ -301,33 +316,72 @@ class AgentService:
                 "Turn needs text to start a turn",
             )
             return
-        turn_id = "turn-" + uuid.uuid4().hex[:12]
-        logger.info("agent turn %s: %r", turn_id, text[:80])
-        sink = _AgentSink(self, turn_id)
+        turn = self._reserve_turn(invocation)
+        if turn is None:
+            return
+        sink = _AgentSink(self, turn.id)
         try:
             coro = self._app.assistant.handle(text, sink=sink)
-            self._launch(turn_id, sink, coro)
+            self._launch(turn, sink, coro)
         except Exception as exc:  # noqa: BLE001 - reported to the caller
-            logger.exception("agent turn %s could not start", turn_id)
-            invocation.return_dbus_error(
-                "dev.shani.chronoa.Error.TurnFailed", f"{type(exc).__name__}: {exc}"
-            )
+            self._start_failed(turn, invocation, exc)
             return
-        invocation.return_value(GLib.Variant("(s)", (turn_id,)))
+        invocation.return_value(GLib.Variant("(s)", (turn.id,)))
 
-    def _launch(self, turn_id: str, sink: "_AgentSink", coro) -> None:
+    def _reserve_turn(self, invocation) -> _Turn | None:
+        with self._lock:
+            if self._turn is None:
+                turn = _Turn("turn-" + uuid.uuid4().hex[:12])
+                self._turn = turn
+                return turn
+        invocation.return_dbus_error(
+            "dev.shani.chronoa.Error.Busy",
+            "A Chronoa turn is already running. Wait for it to finish or cancel it.",
+        )
+        return None
+
+    def _start_failed(self, turn: _Turn, invocation, exc: Exception) -> None:
+        with self._lock:
+            if self._turn is turn:
+                self._turn = None
+        logger.error("agent turn %s could not start", turn.id, exc_info=exc)
+        invocation.return_dbus_error(
+            "dev.shani.chronoa.Error.TurnFailed", f"{type(exc).__name__}: {exc}"
+        )
+
+    async def _run_turn(self, turn: _Turn, sink: _AgentSink, coro):
+        with self._lock:
+            turn.task = asyncio.current_task()
+            cancelled = turn.cancelling
+        if cancelled:
+            coro.close()
+            return _CANCELLED
+        try:
+            result = await coro
+            if isinstance(result, str) and result and not sink.has_reply:
+                sink.fire("on_text", result)
+            return result
+        except asyncio.CancelledError:
+            # The assistant has unwound its history before the bus emits done.
+            return _CANCELLED
+
+    def _launch(self, turn: _Turn, sink: "_AgentSink", coro) -> None:
         """Schedule a turn with its approval resolver bound to that turn only.
 
         **Bound only while the turn is scheduled.** The async bridge copies the
         context before the task runs, and the assistant copies it again into the
         tool thread, so the question a tool asks finds this turn's resolver - and
-        no other turn can. Turn and TurnWith share this so Cancel can find the
-        future either way.
+        no other turn can. Cancel targets the asyncio task, so the bridge's
+        completion callback runs after the assistant unwinds.
         """
+        runner = self._run_turn(turn, sink, coro)
         with ask_bridge.turn_resolver(sink.ask):
-            self._futures[turn_id] = self._app._async.run(
-                coro, lambda result: self._on_done(turn_id, result)
-            )
+            try:
+                self._app._async.run(runner, lambda result: self._on_done(turn, result))
+            except Exception:
+                runner.close()
+                coro.close()
+                raise
 
     # -- TurnWith: attachments, conversation and one-shot turns ----------
 
@@ -376,34 +430,34 @@ class AgentService:
             )
             return
 
-        augmented = text
-        if paths:
-            from shani_chronoa import attachments
-
-            block = attachments.block(attachments.accept(paths, []))
-            if block:
-                augmented += block
-
+        turn = self._reserve_turn(invocation)
+        if turn is None:
+            return
         try:
             assistant = self._assistant_for_options(options)
         except (ValueError, LookupError) as exc:
+            with self._lock:
+                self._turn = None
             invocation.return_dbus_error(
                 "dev.shani.chronoa.Error.BadConversation", str(exc)
             )
             return
-
-        turn_id = "turn-" + uuid.uuid4().hex[:12]
-        sink = _AgentSink(self, turn_id)
-        try:
-            coro = assistant.handle(augmented, sink=sink)
-            self._launch(turn_id, sink, coro)
-        except Exception as exc:  # noqa: BLE001 - reported to the caller
-            logger.exception("agent turn %s could not start", turn_id)
-            invocation.return_dbus_error(
-                "dev.shani.chronoa.Error.TurnFailed", f"{type(exc).__name__}: {exc}"
-            )
+        except Exception as exc:
+            self._start_failed(turn, invocation, exc)
             return
-        invocation.return_value(GLib.Variant("(s)", (turn_id,)))
+        sink = _AgentSink(self, turn.id)
+        try:
+            augmented = text
+            if paths:
+                from shani_chronoa import attachments
+
+                augmented += attachments.block(attachments.accept(paths, []))
+            coro = assistant.handle(augmented, sink=sink)
+            self._launch(turn, sink, coro)
+        except Exception as exc:  # noqa: BLE001 - reported to the caller
+            self._start_failed(turn, invocation, exc)
+            return
+        invocation.return_value(GLib.Variant("(s)", (turn.id,)))
 
     def _assistant_for_options(self, options: dict):
         """Which assistant handles a TurnWith: the open one, a new/resumed
@@ -411,6 +465,16 @@ class AgentService:
         from shani_chronoa import conversation_store
 
         assistant = self._app.assistant
+        if options.get("ephemeral"):
+            from shani_chronoa.assistant import Assistant
+
+            return Assistant(
+                self._app.llm,
+                percept_store=getattr(assistant, "percept_store", None),
+                context_builder=getattr(assistant, "context_builder", None),
+                session_path=None,
+                config=getattr(assistant, "config", None),
+            )
         conversation = str(options.get("conversation") or "")
         if conversation == "new":
             root = conversation_store.session_dir()
@@ -422,16 +486,6 @@ class AgentService:
             if not sid:
                 raise ValueError(f"no conversation matches {conversation!r}")
             assistant.switch_session(conversation_store.session_path(root, sid))
-        if options.get("ephemeral"):
-            from shani_chronoa.assistant import Assistant
-
-            assistant = Assistant(
-                self._app.llm,
-                percept_store=getattr(assistant, "percept_store", None),
-                context_builder=getattr(assistant, "context_builder", None),
-                session_path=None,
-                config=getattr(assistant, "config", None),
-            )
         return assistant
 
     # -- Cancel: stop a turn that is still running -----------------------
@@ -443,35 +497,30 @@ class AgentService:
 
         Assistant.handle repairs the turn's history when it sees CancelledError,
         so a cancelled tool batch leaves no orphaned call in the transcript. A
-        done event follows, so a client waiting on this turn can stop even when
-        the coroutine never runs its completion hook.
+        done event follows once that repair has finished.
         """
         turn_id = str(params.unpack()[0] or "")
         with self._lock:
-            future = self._futures.pop(turn_id, None)
-            entry = self._pending.pop(turn_id, None)
-        if entry is not None:
-            entry[1]("")  # no answer: a cancelled turn must not look approved
-        if future is None:
+            turn = self._turn
+            if (
+                turn is not None
+                and turn.id == turn_id
+                and not turn.cancelling
+                and (turn.task is None or not turn.task.done())
+            ):
+                task = turn.task
+                turn.cancelling = True
+                entry = self._pending.pop(turn_id, None)
+                turn.close_approval = entry is not None
+            else:
+                turn = None
+        if turn is None:
             invocation.return_value(GLib.Variant("(b)", (False,)))
             return
-        try:
-            future.cancel()
-        except Exception:  # noqa: BLE001 - a refusal must not kill the bus call
-            logger.debug("could not cancel turn %s", turn_id, exc_info=True)
-        self.emit_event(
-            json.dumps(
-                {
-                    "turn": turn_id,
-                    "event": "notice",
-                    "text": "Turn cancelled",
-                },
-                ensure_ascii=False,
-            )
-        )
-        self.emit_event(
-            json.dumps({"turn": turn_id, "event": "done", "text": "cancelled"})
-        )
+        if task is not None:
+            task.get_loop().call_soon_threadsafe(task.cancel)
+        if entry is not None:
+            entry[1]("")  # no answer: a cancelled turn must not look approved
         invocation.return_value(GLib.Variant("(b)", (True,)))
 
     def Approve(
@@ -635,19 +684,46 @@ class AgentService:
         threading.Thread(target=run, name="find-files-index", daemon=True).start()
         return True
 
-    def _on_done(self, turn_id: str, result) -> None:
-        self._futures.pop(turn_id, None)
+    def _on_done(self, turn: _Turn, result) -> None:
+        with self._lock:
+            if self._turn is not turn:
+                return
+            self._turn = None
+            entry = self._pending.pop(turn.id, None)
+        if entry is not None:
+            entry[1]("")
+        if turn.close_approval or entry is not None:
+            self.emit_event(
+                json.dumps({"turn": turn.id, "event": "approval_closed", "id": turn.id})
+            )
+        if turn.cancelling or result is _CANCELLED:
+            self.emit_event(
+                json.dumps(
+                    {"turn": turn.id, "event": "notice", "text": "Turn cancelled"}
+                )
+            )
+            self.emit_event(
+                json.dumps({"turn": turn.id, "event": "done", "text": "cancelled"})
+            )
+            return
         if isinstance(result, Exception):
             self.emit_event(
                 json.dumps(
                     {
-                        "turn": turn_id,
+                        "turn": turn.id,
                         "event": "error",
                         "text": f"{type(result).__name__}: {result}",
                     }
                 )
             )
-        self.emit_event(json.dumps({"turn": turn_id, "event": "done"}))
+        self.emit_event(json.dumps({"turn": turn.id, "event": "done"}))
+
+    def emit_turn_event(self, turn_id: str, payload: str) -> bool:
+        with self._lock:
+            turn = self._turn
+            if turn is not None and turn.id == turn_id and not turn.cancelling:
+                self.emit_event(payload)
+        return False
 
     def emit_event(self, payload: str) -> bool:
         if self._connection is None:
@@ -664,8 +740,14 @@ class AgentService:
     ) -> "Optional[threading.Event]":
         """Register one turn's approval wait; return a stale one it replaces."""
         with self._lock:
-            stale = self._pending.get(turn_id)
-            self._pending[turn_id] = (done, resolve)
+            turn = self._turn
+            active = turn is not None and turn.id == turn_id and not turn.cancelling
+            if active:
+                stale = self._pending.get(turn_id)
+                self._pending[turn_id] = (done, resolve)
+        if not active:
+            resolve("")
+            return None
         if stale is not None and stale[0] is not done:
             return stale[0]
         return None
@@ -699,6 +781,18 @@ class AgentService:
             invocation.return_dbus_error(
                 "org.freedesktop.DBus.Error.UnknownMethod",
                 f"{interface} has no method {method!r}",
+            )
+            return
+        if method in ("ConversationsResume", "ConversationsDelete"):
+            with self._lock:
+                if self._turn is None:
+                    handler(
+                        connection_, sender, path, interface, method, params, invocation
+                    )
+                    return
+            invocation.return_dbus_error(
+                "dev.shani.chronoa.Error.Busy",
+                "Wait for the current turn to finish before changing conversations.",
             )
             return
         handler(connection_, sender, path, interface, method, params, invocation)

@@ -192,7 +192,11 @@ class FullScreenView:
         elif self.focus == "detail":
             hint = "←→ section · ↑↓ scroll · Ctrl+O close · Tab focus"
         elif self.app.session:
-            hint = "Ctrl+C cancel · PgUp/PgDn scroll"
+            hint = (
+                "PgUp/PgDn scroll"
+                if self.app.state == "cancelling"
+                else "Ctrl+C cancel · PgUp/PgDn scroll"
+            )
         elif self.app.editor.value.startswith("/") or "@" in self.app.editor.value:
             hint = "Ctrl+Space complete · Enter send · Ctrl+P palette"
         else:
@@ -320,7 +324,7 @@ class FullScreenView:
         if action == "interrupt":
             turn = self.app.session.current_turn
             if turn and self.app.client.cancel(turn):
-                self.app.transcript.append("notice", "Turn cancelled.")
+                self.app.state = "cancelling"
                 self.dirty = True
         elif action in ("pageup", "pagedown"):
             self.scroll = max(0, self.scroll + (10 if action == "pageup" else -10))

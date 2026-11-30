@@ -88,6 +88,8 @@ def _service():
 
 def _sink(service, turn="turn-1"):
     """A sink whose emissions are collected instead of sent to the bus."""
+    if service._turn is None:
+        service._turn = agent_service._Turn(turn)
     sink = agent_service._AgentSink(service, turn)
     sink.events = []
     sink._emit = lambda event, **kw: sink.events.append({"event": event, **kw})
@@ -235,19 +237,20 @@ def test_an_answered_approval_cannot_be_answered_again():
     assert [e["event"] for e in sink.events] == ["approval"]
 
 
-def test_one_turns_approval_cannot_answer_another():
+def test_an_approval_outside_the_current_turn_is_refused():
     service = _service()
     first, second = _sink(service, "turn-a"), _sink(service, "turn-b")
     waiting_a, _ = first.ask("first?", OPTIONS)
     waiting_b, _ = second.ask("second?", OPTIONS)
 
-    assert _approve(service, "turn-b") is True
+    assert _approve(service, "turn-b") is False
     assert waiting_b.is_set()
+    assert not second.events
     assert not waiting_a.is_set()
     assert waiting_a.wait(0.05) is False
 
     waiting_a.chronoa_closed()
-    assert [e["event"] for e in second.events] == ["approval"]
+    assert [e["event"] for e in first.events] == ["approval", "approval_closed"]
 
 
 def test_a_tool_call_becomes_one_pill_and_one_result():
