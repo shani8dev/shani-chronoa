@@ -26,7 +26,7 @@ import pytest
 
 _ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_ROOT / "usr/lib/shani-chronoa"))
-sys.path.insert(0, str(_ROOT / "apps/shani-sysadmin"))
+sys.path.insert(0, str(Path(os.environ.get("SHANI_SYSADMIN_ROOT", "").strip() or _ROOT.parent / "shani-chronoa-extras")))
 
 from shani_chronoa import planmode, tools  # noqa: E402
 from shani_chronoa.capabilities import gate_label  # noqa: E402

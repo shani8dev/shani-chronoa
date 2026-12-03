@@ -164,7 +164,7 @@ its own **Download** button.
   table the Help window renders, so it cannot drift from what the build does;
   `tests/check_capabilities_doc.py` fails if it does. The deep system,
   network, forensics and developer diagnostics are **not** in this list any
-  more: they moved to the `shani-sysadmin` app and are run deliberately from
+  more: they moved to the `shani-sysadmin` app (the `shani-chronoa-extras` repo) and are run deliberately from
   its CLI. The plain questions a person asks an assistant stay here — disk
   full, what is running and why it is slow, who logged in, is the internet
   working, what is my IP, what this machine is, how much data I have used —

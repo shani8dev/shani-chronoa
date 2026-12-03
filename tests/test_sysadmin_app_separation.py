@@ -1,16 +1,17 @@
 """Chronoa no longer exposes the tooling that moved to shani-sysadmin.
 
-Companion to ``apps/shani-sysadmin/tests/test_sysadmin_app.py``: that file
+Companion to shani-chronoa-extras' ``tests/test_sysadmin_app.py``: that file
 proves the app loads; this one proves the assistant's whitelist is smaller.
 """
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-APP = REPO / "apps" / "shani-sysadmin"
+APP = Path(os.environ.get("SHANI_SYSADMIN_ROOT", "").strip() or REPO.parent / "shani-chronoa-extras")
 sys.path.insert(0, str(REPO / "usr/lib/shani-chronoa"))
 
 from shani_chronoa import capabilities, senses, skills  # noqa: E402

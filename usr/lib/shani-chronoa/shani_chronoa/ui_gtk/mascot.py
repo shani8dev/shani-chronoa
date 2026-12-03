@@ -176,7 +176,7 @@ def _describe(state: str) -> str:
     reason `mascot_art.svg` falls back to idle - one answer to "what state is
     this", so the picture and the name cannot disagree.
     """
-    return f"Chronoa, ShaniOS AI assistant, {_STATE_WORDS.get(state, 'waiting')}"
+    return f"Chronoa, Shani OS AI assistant, {_STATE_WORDS.get(state, 'waiting')}"
 
 
 def _layer_shell():

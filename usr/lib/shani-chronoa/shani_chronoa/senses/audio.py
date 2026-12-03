@@ -172,7 +172,7 @@ def _run(arguments: dict) -> Union[str, Percept]:
         return _SENSE.to_percept(
             "Audio devices were not determined: wpctl is not installed. It "
             "comes with the wireplumber package, which shani-multimedia "
-            "ships on every desktop profile - so on a desktop ShaniOS this "
+            "ships on every desktop profile - so on a desktop Shani OS this "
             "means the audio server is not running rather than that there is "
             "no sound hardware.",
             source="wpctl-missing",
@@ -243,7 +243,7 @@ _SCHEMA = {
             "not two of the same thing - and the integrated camera appears "
             "among the sources, because a V4L2 device is an audio capture node "
             "to the audio server too. A missing wpctl is reported as its own "
-            "fact: on a desktop ShaniOS that means the audio server is not "
+            "fact: on a desktop Shani OS that means the audio server is not "
             "running, not that there is no sound hardware."
         ),
         "parameters": {"type": "object", "properties": {}},

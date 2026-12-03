@@ -113,8 +113,9 @@ os.environ.setdefault("GSETTINGS_BACKEND", "keyfile")
 # in effect and no bytecode is ever written into the repo tree.
 sys.path.insert(0, str(PKG_DIR))
 # Root-suite tests that still exercise skills moved to shani-sysadmin import
-# that app's modules directly; both roots must be importable here.
-sys.path.insert(0, str(REPO_ROOT / "apps" / "shani-sysadmin"))
+# that app's modules directly; both roots must be importable here. The app
+# is the shani-chronoa-extras repo, checked out beside this one.
+sys.path.insert(0, str(Path(os.environ.get("SHANI_SYSADMIN_ROOT", "").strip() or REPO_ROOT.parent / "shani-chronoa-extras")))
 
 
 @pytest.fixture(autouse=True)

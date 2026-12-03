@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import os
 import sys
 import tempfile
 import traceback
@@ -28,7 +29,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "usr" / "lib" / "shani-chronoa"))
-sys.path.insert(0, str(REPO / "apps" / "shani-sysadmin"))
+sys.path.insert(0, str(Path(os.environ.get("SHANI_SYSADMIN_ROOT", "").strip() or REPO.parent / "shani-chronoa-extras")))
 
 #: Moved tools are no longer in Chronoa's whitelist; probe them through the
 #: app's dispatcher instead of reporting "Unknown tool" for a working skill.

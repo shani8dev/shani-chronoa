@@ -15,7 +15,7 @@ anchor can match while measuring nothing:
 
 TEST_FILE = 'tests/test_merge_arithmetic.py'
 
-_SRC = 'apps/shani-sysadmin/shani_sysadmin/ml_harness/merge.py'
+_SRC = '../shani-chronoa-extras/shani_sysadmin/ml_harness/merge.py'
 
 MUTATIONS = [
     {

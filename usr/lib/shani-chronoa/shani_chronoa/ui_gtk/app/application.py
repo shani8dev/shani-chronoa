@@ -213,10 +213,10 @@ class ChronoaApplication(VoiceMixin, BrainMixin, ConversationMixin, DesktopInteg
                 source, kind, info = params.unpack()
                 if source == "watch" and kind == "voice":
                     GLib.idle_add(self._watch_voice, bool(json.loads(info or "{}").get("start")))
-            return bus.signal_subscribe("dev.shani.Link", "dev.shani.Link", "DeviceEvent", "/dev/shani/Link",
+            return bus.signal_subscribe("dev.shani.Phone", "dev.shani.Phone", "DeviceEvent", "/dev/shani/Phone",
                                         None, Gio.DBusSignalFlags.NONE, on_event)
         except Exception:  # noqa: BLE001 - no session bus is no watch button
-            logger.debug("shani-link events not subscribed", exc_info=True)
+            logger.debug("phone service events not subscribed", exc_info=True)
             return None
 
     def _watch_voice(self, start: bool) -> None:

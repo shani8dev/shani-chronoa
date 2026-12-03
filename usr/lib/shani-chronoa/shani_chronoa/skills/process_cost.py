@@ -284,7 +284,7 @@ def _by_name(costs: "Dict[int, Cost]") -> "List[tuple]":
 def _run(_arguments: dict) -> str:
     if shutil.which("pidstat") is None:
         return ("Process cost is UNKNOWN: pidstat (the sysstat package) is not "
-                "installed. sysstat is on every ShaniOS image, so a machine "
+                "installed. sysstat is on every Shani OS image, so a machine "
                 "without it is a machine that has dropped something it "
                 "installs by design.")
     config = ChronoaConfig()

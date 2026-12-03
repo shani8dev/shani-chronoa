@@ -1,7 +1,7 @@
-"""The JioFiber landline, as Chronoa reaches it: a client of shani-link.
+"""The JioFiber landline, as Chronoa reaches it: a client of the phone service.
 
-The line itself - provisioning, SIP, the call's audio and video - is shani-link's
-(dev.shani.Link on the session bus, /dev/shani/Link/Landline): device plumbing
+The line itself - provisioning, SIP, the call's audio and video - is chrono-services'
+(dev.shani.Phone on the session bus, /dev/shani/Phone/Landline): device plumbing
 that rings with every window closed, on any desktop, with one owner. This module
 is the thin client the assistant's own surfaces use:
 
@@ -35,9 +35,9 @@ from typing import Callable
 logger = logging.getLogger(__name__)
 
 CONSENT_KEY = "landline-enabled"
-BUS_NAME = "dev.shani.Link"
-PATH = "/dev/shani/Link/Landline"
-IFACE = "dev.shani.Link.Landline"
+BUS_NAME = "dev.shani.Phone"
+PATH = "/dev/shani/Phone/Landline"
+IFACE = "dev.shani.Phone.Landline"
 
 
 def _bus():
@@ -53,7 +53,7 @@ def _call(method: str, args=None, sig: str = "", timeout_ms: int = 5000, error=R
         reply = _bus().call_sync(BUS_NAME, PATH, IFACE, method, params, None,
                                  Gio.DBusCallFlags.NONE, timeout_ms, None)
     except GLib.Error as exc:
-        msg = exc.message.split(": ", 1)[-1] if "dev.shani.Link.Error" in exc.message else \
+        msg = exc.message.split(": ", 1)[-1] if "dev.shani.Phone.Error" in exc.message else \
             "The phone line service (shani-link) is not running."
         raise error(msg) from None
     out = reply.unpack() if reply is not None else ()

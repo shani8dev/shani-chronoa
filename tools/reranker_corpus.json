@@ -1241,12 +1241,12 @@
           "desc": "close_window: Ask a window to close, the way its close button would - the application still gets the chance to ask about unsaved work. Requires the 'window-close-enabled' consent key. Works on X11, Plasma and GNOME (GTK4 apps, or any app with Chronoa's window control extension). (arguments: window_id, title_contains)"
         },
         {
-          "tool": "ui_elements",
-          "desc": "ui_elements: Use another app's controls by what they are, through the accessibility tree. apps: which apps are reachable. inspect: list a window's buttons, fields, menus and labels with ids (app = its name; query narrows by text). press: activate an element by id (a button, checkbox, link, menu item). set_text: put text in a field by id. read: an element's text or value. menu: open a menu path like 'File > Export'. drive: one turn of driving - give an action and a control number and the reply is the app's new state in the same short numbered form, which is what a small model can act on. act: click, type or key an app by name or position, with a visible cursor. state: the numbered controls an app is showing. Works on a container's app and on this desktop's own apps alike. Requires 'input-control-enabled'; drive start also runs a container, so it needs 'container-control-enabled' as well. (arguments: action, app, id, text, query, path, do, how, number, image, keys, x, y)"
-        },
-        {
           "tool": "desktop_setting",
           "desc": "desktop_setting: Read or change one desktop setting from a fixed list: animations (window and menu animations); cursor_size (mouse pointer size in pixels (24 is normal; 32, 48, 64 are larger)); single_click (open files and folders with a single click); clock_24h (show the top-bar clock in 24-hour format); clock_seconds (show seconds in the top-bar clock); battery_percentage (show the battery percentage in the top bar); hot_corner (open the overview when the pointer hits the top-left corner); natural_scroll (touchpad natural (reverse) scrolling); tap_to_click (tap the touchpad to click). Changing requires the 'appearance-control-enabled' consent key. (arguments: setting, value)"
+        },
+        {
+          "tool": "ui_elements",
+          "desc": "ui_elements: Use another app's controls by what they are, through the accessibility tree. apps: which apps are reachable. inspect: list a window's buttons, fields, menus and labels with ids (app = its name; query narrows by text). press: activate an element by id (a button, checkbox, link, menu item). set_text: put text in a field by id. read: an element's text or value. menu: open a menu path like 'File > Export'. drive: one turn of driving - give an action and a control number and the reply is the app's new state in the same short numbered form, which is what a small model can act on. act: click, type or key an app by name or position, with a visible cursor. state: the numbered controls an app is showing. Works on a container's app and on this desktop's own apps alike. Requires 'input-control-enabled'; drive start also runs a container, so it needs 'container-control-enabled' as well. (arguments: action, app, id, text, query, path, do, how, number, image, keys, x, y)"
         },
         {
           "tool": "focus_window",
@@ -1268,8 +1268,8 @@
       "offered": [
         "click_pointer",
         "close_window",
-        "ui_elements",
         "desktop_setting",
+        "ui_elements",
         "focus_window",
         "browse",
         "arrange_window",

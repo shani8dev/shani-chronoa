@@ -3,12 +3,13 @@
 Phone, watch, Bluetooth, landline, FM, NFC and infrared engines are not part
 of the assistant; they ship in one of two packages:
 
-- niri: shani-shell's ``phone`` package at ``/usr/lib/shani-shell/phone``.
-  ``$SHANI_PHONE_PATH`` overrides that directory (it must *contain* ``phone/``).
-  Its modules are top-level inside it: ``phone.moyoung``, ``phone.phone``, ...
-- other editions: shani-link's ``shani_link`` package at ``/usr/lib/shani-link``,
-  at ``$SHANI_LINK_PATH``, or beside this checkout (``../shani-link``). Its
-  modules are ``shani_link.moyoung``, etc.
+- every edition: chrono-services' ``phone`` package, in the directory
+  ``/usr/lib/chrono-services`` (it *contains* ``phone/``), at
+  ``$SHANI_PHONE_PATH``, or beside this checkout (``../chrono-services``). Its
+  modules are top-level inside it: ``phone.moyoung``, ``phone.phone``, ...
+- older installs: shani-link's ``shani_link`` package at ``/usr/lib/shani-link``,
+  at ``$SHANI_LINK_PATH``, or beside this checkout (``../shani-link``). Since
+  chrono-services its modules are aliases of the ``phone`` ones.
 
 Providers are checked in that order. ``$SHANI_LINK_PROVIDER=phone|shani_link``
 forces one when both are installed. Chronoa's old module names are aliases of
@@ -24,7 +25,9 @@ import os
 import sys
 from pathlib import Path
 
-_PHONE_DEFAULT = "/usr/lib/shani-shell/phone"
+# the directory that CONTAINS phone/ (the old default named phone/ itself and
+# so never matched)
+_PHONE_DEFAULT = "/usr/lib/chrono-services"
 _LINK_DEFAULT = "/usr/lib/shani-link"
 
 #: (package, directory containing it) for the chosen provider.
@@ -37,8 +40,14 @@ _provider_cache: dict = {}
 
 
 def _phone_candidates():
-    yield os.environ.get("SHANI_PHONE_PATH", "")
+    override = os.environ.get("SHANI_PHONE_PATH")
+    yield override or ""
     yield _PHONE_DEFAULT
+    # as for the link: an explicit override is not silently replaced by a checkout
+    if override is None:
+        here = Path(__file__).resolve()
+        if len(here.parents) > 5:
+            yield str(here.parents[5] / "chrono-services")
 
 
 def _link_candidates():
