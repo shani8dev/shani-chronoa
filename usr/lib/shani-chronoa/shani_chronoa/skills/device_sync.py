@@ -73,13 +73,13 @@ SCHEMA = {
             "type": "object",
             "properties": {
                 "action": {"type": "string", "enum": list(_ACTIONS)},
-                "kinds": {
-                    "type": "string",
-                    "description": "comma-separated: conversations, settings, memory (default all)",
-                },
                 "path": {
                     "type": "string",
                     "description": "the .json file to write or read, inside your home",
+                },
+                "kinds": {
+                    "type": "string",
+                    "description": "comma-separated: conversations, settings, memory (default all)",
                 },
                 "apply": {
                     "type": "boolean",

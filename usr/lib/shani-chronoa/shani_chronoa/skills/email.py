@@ -346,8 +346,8 @@ _SEND = {
             "type": "object",
             "properties": {
                 "to": {"type": "string"},
-                "subject": {"type": "string"},
                 "body": {"type": "string"},
+                "subject": {"type": "string"},
             },
             "required": ["to", "body"],
         },
