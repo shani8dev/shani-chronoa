@@ -14,7 +14,7 @@ trigger rule gets a stricter profile than one the user asked for. Both are
 applied by `SandboxExecutor.execute`, the ceilings in the child between `fork`
 and `execve`.
 
-A third layer, `sandbox.seccomp`, is off by default and is a *syscall* filter
+A third layer, `sandbox.seccomp` (`sandbox-seccomp-enabled`, shipped on), is a *syscall* filter
 rather than a policy: it denies the calls that escape the other two (mount,
 memfd_create, bpf, unshare, and the rest) and denies `seccomp(2)` itself so the
 command cannot widen it. It is deliberately not imported here, because importing

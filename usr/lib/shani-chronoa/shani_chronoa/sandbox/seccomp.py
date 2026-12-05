@@ -66,8 +66,8 @@ irreversible for the life of the process. It is also why this never runs on
 `setuid`, so a filter installed before `pkexec` would leave the elevation
 silently broken. `SandboxExecutor` logs that rather than doing it anyway.
 
-**Default off, and off means byte-identical.** The gate is the
-`sandbox-seccomp-enabled` gsetting, default `false`. With it off, `execute()`
+**Off means byte-identical.** The gate is the `sandbox-seccomp-enabled`
+setting, which ships on (the settings table). With it off, `execute()`
 takes one extra `get_bool` and `_harden_child` takes one branch on a
 module-global; no filter is assembled, no syscall is made, and the child's
 `Seccomp:` field stays `0`. With it on and the filter uninstallable, the

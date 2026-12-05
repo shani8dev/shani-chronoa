@@ -161,6 +161,18 @@ def gate(chronoa_config):
     return chronoa_config
 
 
+@pytest.fixture
+def gate_off(chronoa_config):
+    """Turn the filter off through the real setting, and prove it took. It
+    ships on (the person's default decisions, tools/gen_settings_table.py), so a
+    test about the off path has to say so itself."""
+    from shani_chronoa.config import ChronoaConfig
+
+    chronoa_config.set(SECCOMP_SETTING, "false")
+    assert ChronoaConfig().get_bool(SECCOMP_SETTING, True) is False
+    return chronoa_config
+
+
 def _level_3(timeout: int = 30) -> SandboxConfig:
     return SandboxConfig(level=SandboxLevel.LEVEL_3_HOST_USER, timeout_seconds=timeout)
 
@@ -193,8 +205,10 @@ class TestTheGate:
         """
         assert SECCOMP_SETTING in chronoa_config._valid_keys
 
-    def test_the_key_defaults_to_off(self, chronoa_config):
-        assert chronoa_config.get_bool(SECCOMP_SETTING, False) is False
+    def test_the_key_ships_on(self, chronoa_config):
+        # the person's default decisions put it on (gen_settings_table.py);
+        # the rest of this suite running green is what says skills survive it
+        assert chronoa_config.get_bool(SECCOMP_SETTING, False) is True
 
     def test_the_declared_default_is_false_in_the_xml(self):
         import re
@@ -210,7 +224,7 @@ class TestTheGate:
         _seccomp_active(),
         reason="the host already applies a seccomp filter to this process "
                "(container runtime), so a child cannot report SECCOMP 0")
-    def test_with_the_gate_off_the_child_reports_itself_unfiltered(self, executor):
+    def test_with_the_gate_off_the_child_reports_itself_unfiltered(self, executor, gate_off):
         code, out, _ = executor.execute(
             _python("""
                 for line in open("/proc/self/status"):
@@ -222,7 +236,7 @@ class TestTheGate:
         assert "SECCOMP 0" in out, (
             f"a child ran with the gate off and still reported a filter: {out}")
 
-    def test_with_the_gate_off_no_filter_is_ever_requested(self, executor, monkeypatch):
+    def test_with_the_gate_off_no_filter_is_ever_requested(self, executor, monkeypatch, gate_off):
         calls = []
         real = seccomp_mod.apply
         monkeypatch.setattr(seccomp_mod, "apply",
@@ -643,9 +657,8 @@ class TestFailClosed:
             SandboxConfig(level=SandboxLevel.LEVEL_4_HOST_ROOT, timeout_seconds=30))
         assert code == 0 and "elevated ok" in out
 
-    def test_the_gate_defaults_to_off_so_none_of_this_can_happen_by_accident(
-            self, chronoa_config):
-        assert chronoa_config.get_bool(SECCOMP_SETTING, False) is False
+    def test_with_the_gate_off_none_of_this_happens(self, gate_off):
+        assert gate_off.get_bool(SECCOMP_SETTING, True) is False
 
 
 # ---------------------------------------------------------------------------
@@ -717,12 +730,14 @@ class TestTheList:
 
 
 class TestTheSecuritySurface:
-    def test_the_sense_reports_the_filter_as_off_by_default(self, chronoa_config):
+    def test_the_sense_reports_the_filter_as_off(self, gate_off):
         from shani_chronoa.senses import security
         state = security.read_sandbox_seccomp()
         assert state["enabled"] is False
         assert state["denied"] > 0
-        assert "off by default" in security._run({}).content
+        text = security._run({}).content
+        # "off by default" stopped being true when it shipped on
+        assert "sandbox seccomp filter: off" in text and "by default" not in text
 
     def test_the_sense_reports_the_filter_as_on(self, gate):
         from shani_chronoa.senses import security

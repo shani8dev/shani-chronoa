@@ -277,8 +277,7 @@ def read_sandbox_seccomp() -> dict:
 
     Four fields, and the fourth is the one that matters:
 
-    - `enabled`: the `sandbox-seccomp-enabled` gsetting, which defaults to
-      `false`.
+    - `enabled`: the `sandbox-seccomp-enabled` setting, which ships on.
     - `available`: whether a filter could be built on this machine at all
       (x86_64, and a libc to call through). `None` when the gate could not be
       read, which is a third state rather than a `False` - the same
@@ -337,7 +336,7 @@ def _sandbox_seccomp_lines(kernel_mode: Optional[str]) -> List[str]:
         ]
     if not state["enabled"]:
         return [
-            "sandbox seccomp filter: off by default - sandboxed commands are not "
+            "sandbox seccomp filter: off - sandboxed commands are not "
             "syscall-filtered, and the filesystem rules (Landlock) are the only "
             "confinement they get"
         ]
