@@ -68,40 +68,6 @@ def hide(bindir: Path, *names: str):
 
 
 #: keyfile backends, **by path**. See `_consent_settings` for why.
-_consent_backends: dict = {}
-
-
-def _consent_settings():
-    """A keyfile backend for the current `$XDG_CONFIG_HOME`, cached by path.
-
-    **Cached by path, for two reasons that were both measured here.**
-
-    *Repeated writes.* A brand-new backend per call loses every write after the
-    first: it parses the keyfile into memory, so a second backend over the same
-    path starts from what it read last and the write does not land. Measured -
-    False then True left the key reading False.
-
-    *One directory at a time.* `isolated` repoints `$XDG_CONFIG_HOME` per test,
-    and a single process-wide `Gio.Settings` resolves that directory when it is
-    built. Cached per path, each test gets a backend of its own and none of them
-    writes into another's directory.
-
-    The path is taken from the environment on **every** call, not captured once,
-    because that is the thing `isolated` changes.
-    """
-    import gi
-    gi.require_version("Gio", "2.0")
-    from gi.repository import Gio
-    from shani_chronoa import config as config_mod
-
-    path = os.path.join(os.environ["XDG_CONFIG_HOME"],
-                        "glib-2.0", "settings", "keyfile")
-    if path not in _consent_backends:
-        _consent_backends[path] = Gio.keyfile_settings_backend_new(
-            path, config_mod.SCHEMA_PATH, config_mod.SCHEMA_ID)
-    return Gio.Settings.new_with_backend(config_mod.SCHEMA_ID, _consent_backends[path])
-
-
 def grant(key: str, value: bool = True):
     """Write a consent key the way Settings would.
 
@@ -110,13 +76,13 @@ def grant(key: str, value: bool = True):
     test that relied on the default being off was never reaching the refusal it
     was written to check.
     """
-    import gi
-    gi.require_version("Gio", "2.0")
-    from gi.repository import Gio
+    # Through ChronoaConfig, where the Settings window writes and every skill
+    # reads (settings.json). Writing a Gio keyfile backend instead reached
+    # nothing once config stopped reading GSettings, so "shut" tests ran the
+    # skill with the shipped default - on.
+    from shani_chronoa.config import ChronoaConfig
 
-    settings = _consent_settings()
-    settings.set_boolean(key, value)
-    Gio.Settings.sync()
+    ChronoaConfig().set(key, "true" if value else "false")
 
 
 _SYSADMIN_SKILLS = {
@@ -198,9 +164,12 @@ def test_sense_wrappers_run_through_dispatch(name, marker):
 
 
 def test_a_sense_backed_skill_follows_its_senses_switch():
-    """hwmon defaults off: the skill refuses, naming the switch, then reads once granted."""
+    """With hwmon shut the skill refuses, naming the switch, then reads once granted.
+    (hwmon ships on now, so the test shuts it itself.)"""
+    grant("hwmon-sense-enabled", False)
     _, text = call("temperatures", {})
-    assert "Not shown" in text and "hwmon-sense-enabled" in text
+    assert "Not shown" in text and (gate_label("hwmon-sense-enabled") in text
+                                    or "hwmon-sense-enabled" in text), text
     grant("hwmon-sense-enabled")
     _, text = call("temperatures", {})
     assert "Not shown" not in text
@@ -460,6 +429,7 @@ def test_login_history_refuses_without_the_sessions_switch():
     person who follows a gsettings key is hunting for a spelling no screen
     ever shows."""
     from shani_chronoa.capabilities import gate_label
+    grant("sessions-sense-enabled", False)        # ships on now; shut it here
     outcome, text = call("login_history", {})
     assert "Refusing" in text, text
     assert gate_label("sessions-sense-enabled") in text, text
