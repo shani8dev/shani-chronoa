@@ -112,8 +112,12 @@ def answering_model(config=None) -> str:
     if how == "local":
         from shani_chronoa.hardware_profile import HardwareProfile
 
+        # what the running server has loaded comes first: the setting and the
+        # data home's current.gguf can both differ from it, and the hardware
+        # profile's pick named qwen3:4b while the server answered with the 8B
         return str(
-            cfg.get("model", "")
+            local_llm.answering_key()
+            or cfg.get("model", "")
             or local_llm.active()
             or HardwareProfile().get_model()
             or "local model"

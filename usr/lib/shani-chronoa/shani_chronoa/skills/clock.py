@@ -103,8 +103,17 @@ def _geocoded_zone(place: str):
     return h["timezone"], ", ".join(x for x in (h.get("name"), h.get("country")) if x)
 
 
+#: What a model sends for "where I am" instead of leaving `place` out. "here"
+#: was geocoded and answered as Hères, France (measured with the 8B model).
+HERE = {"here", "local", "locally", "now", "current", "current location", "my location",
+        "my place", "this place", "home", "me", "my time", "local time", "my timezone",
+        "my time zone", "where i am", "user", "the user"}
+
+
 def _run(arguments: dict) -> str:
     place = str(arguments.get("place") or "").strip()
+    if " ".join(place.lower().replace("_", " ").split()) in HERE:
+        place = ""
     if not place:
         return datetime.now().strftime("%A, %B %d, %Y %H:%M")
     zone, label = local_zone(place), place
