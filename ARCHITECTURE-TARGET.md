@@ -840,7 +840,7 @@ question - **what is Chronoa, in the vocabulary of a body** - and the
 answer is machine-readable, in `organism.py`, because a table in a
 document cannot be kept true and one sitting next to the code can.
 
-31 functions: **17 built, 14 part, 0 absent.**
+32 functions: **18 built, 14 part, 0 absent.**
 
 Eight of them have a light in the window's organ strip; the rest have
 no indicator, and the Inventory panel says so rather than implying they
@@ -852,9 +852,10 @@ there is no left pinky, because nothing in here has one.
 
 | System | Organ | What it is for | State | Light | Code |
 |---|---|---|---|---|---|
-| Boundary | Skin | the outside edge: everything that leaves this machine, and the log of it. | built | `skin` | `egress.py`, `gui/`, `app/`, `windows/`, `settings_window/`, `senses/network.py` |
+| Boundary | Skin | the outside edge: everything that leaves this machine, and the log of it. | built | `skin` | `egress.py`, `gui/`, `app/`, `windows/`, `settings_window/`, `ui_gtk/`, `ui_gtk/gui/`, `ui_gtk/app/`, `ui_gtk/windows/`, `ui_gtk/settings_window/`, `senses/network.py` |
 | Boundary | Immune system | what defends against a hostile world - untrusted input, privilege, secrets. | built | - | `guardrail.py`, `redaction.py`, `sandbox/`, `permissions.py`, `senses/security.py` |
 | Boundary | Scar tissue | the wall between a skill and the machine it runs on. | built | - | `sandbox/executor.py`, `sandbox/profiles.py`, `sandbox/landlock.py`, `sandbox/seccomp.py` |
+| Boundary | Voice and hands | the same engine reached without a window: terminal, command line and shell. | built | - | `tui/`, `engine_ops/`, `agent_service.py`, `agent_contract.py`, `inventory.py` |
 | Senses | Ears | hearing: the microphone, speech recognition, wake phrase, and what is heard. | built | `ears` | `audio.py`, `stt.py`, `stt_provision.py`, `wakeword.py`, `vad.py`, `senses/hearing.py` |
 | Senses | Eyes | sight: the camera, the screen, OCR, faces, objects, and the vision model. | built | `eyes` | `screengrab.py`, `local_vision.py`, `opencv/`, `photo_library.py`, `senses/vision.py` |
 | Senses | Nose | smell: the machine's own state - power, heat, disks, services, network. | built | `nose` | `senses/`, `senses/power.py`, `senses/thermalgrid.py`, `senses/hwmon.py`, `senses/services.py`, `senses/network.py`, `senses/security.py` |

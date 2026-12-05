@@ -176,8 +176,10 @@ def test_scratch_does_not_default_to_tmpfs(tmp_path, monkeypatch):
     import tempfile
     monkeypatch.delenv("SHANI_MERGE_SCRATCH", raising=False)
     chosen = merge._scratch("test-")
-    assert str(chosen).startswith(str(Path(merge.__file__).resolve().parents[4]
-                                     / "cache")), chosen
+    # merge lives in the extras checkout now; its cache is the bootstrap's
+    from shani_sysadmin.bootstrap import CACHE_DIR
+    assert str(chosen).startswith(str(CACHE_DIR)), chosen
+    assert not str(chosen).startswith(tempfile.gettempdir()), chosen
     chosen.rmdir()
 
 

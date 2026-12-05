@@ -124,10 +124,12 @@ class TestNoTwoBuiltinsClaimOneName:
         this collapses, the parser has broken, not the tree.
         """
         by_module = builtin_names_by_module()
-        assert len(by_module) > 180, (
+        # 172 modules and 184 names measured 2026-12-05, after the sysadmin and
+        # device skills moved out; the floors sit under that, not at it
+        assert len(by_module) > 160, (
             f"only {len(by_module)} skill modules were read - the parser is "
             f"broken, not the tree")
-        assert sum(len(v) for v in by_module.values()) > 200
+        assert sum(len(v) for v in by_module.values()) > 170
 
     def test_no_name_is_declared_by_two_modules(self):
         found = collisions(builtin_names_by_module())

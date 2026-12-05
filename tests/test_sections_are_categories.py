@@ -50,7 +50,7 @@ import re
 import pytest
 
 SURFACES = (pathlib.Path(__file__).resolve().parents[1] / "usr/lib/shani-chronoa"
-            / "shani_chronoa" / "gui" / "surfaces")
+            / "shani_chronoa" / "ui_gtk" / "gui" / "surfaces")   # gui/ is shims since the ui_gtk move
 
 #: Above today's largest section (`Health and trust`, 6) on purpose. A cap set
 #: at exactly the current maximum would fail the next legitimate addition and
@@ -65,7 +65,7 @@ def _read(name):
 
 def _modules():
     for path in sorted(SURFACES.glob("*.py")):
-        if path.stem not in ("__init__", "common"):
+        if path.stem not in ("__init__", "common", "hub"):   # hub: build_hub helper, not a surface
             yield path.stem
 
 

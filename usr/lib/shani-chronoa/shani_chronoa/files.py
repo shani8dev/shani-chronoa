@@ -927,6 +927,9 @@ _PACKAGE_HINTS = {
     "wget": "wget",
     # **whisper-cli** -> whisper-cpp. Arch extra - the package ships `usr/bin/whisper-cli`; **there is no `usr/bin/whisper.cpp` anywhere in Arch**, so the refusal named a binary that does not exist.
     "whisper-cli": "whisper-cpp",
+    # the same whisper.cpp build ships it (engines.py resolves both through one
+    # engine; stt_parakeet.py: "already installed by Arch's whisper-cpp")
+    "parakeet-cli": "whisper-cpp",
     # **xinput** -> xorg-xinput. Arch extra, `usr/bin/xinput` - **not** libinput, which ships no binary at all.
     "xinput": "xorg-xinput",
     # **xset** -> xorg-xset. Arch extra, `usr/bin/xset` - **not** xorg-x11-server-utils, which is not an Arch package name.
@@ -949,8 +952,8 @@ _PACKAGE_HINTS = {
     #
     #   `llama-server` `llama-quantize` `llama-perplexity` `llama-imatrix`
     #       - the llama.cpp the setup wizard downloads into the user's home
-    #   `piper-tts` `parakeet-cli`
-    #       - a voice and an ASR model the wizard installs
+    #   (`piper-tts` and `parakeet-cli` used to be listed here: the first
+    #   ships in shani-piper-tts and the second in whisper-cpp, both named above.)
     #
     # **The three that used to be on this list were wrong to be here**:
     # `whisper-cli` and `whisper-server` ship in `whisper-cpp`, `RHVoice-test`

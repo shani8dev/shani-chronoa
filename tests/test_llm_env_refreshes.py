@@ -35,5 +35,7 @@ def test_no_file_means_no_service_and_none_is_made(tmp_path, monkeypatch):
 
 
 def test_the_app_checks_it_at_startup():
-    source = (pathlib.Path(local_llm.__file__).parent / "app" / "application.py").read_text()
+    from tests._source import package_source   # app/ is a shim to ui_gtk/app now
+
+    source = package_source("app.application")
     assert "local_llm.refresh_env()" in source and "local_llm.restart_service()" in source
