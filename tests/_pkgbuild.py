@@ -43,7 +43,9 @@ __all__ = ["arch_pkgbuild", "array", "depends", "optdepends", "package_missing"]
 #: `depends=(`, `optdepends=(`, `makedepends=('git')` - any quoted array.
 #: MULTILINE, because a PKGBUILD is a shell script that opens with comments and
 #: a `^` without it only ever matches at byte zero of the file.
-_ARRAY = re.compile(r"^(\w+)=\s*\(", re.M)
+#: Leading whitespace allowed: a split PKGBUILD (engine, gtk, tui) sets its
+#: arrays indented inside each package_*() function.
+_ARRAY = re.compile(r"^[ \t]*(\w+)=\s*\(", re.M)
 
 
 def _repo_root() -> Path:
@@ -74,11 +76,14 @@ def array(text: str, name: str) -> List[str]:
     # `depends=()` in plenty of manifests, and stopping at the first match made
     # a caller asking about `depends` get an empty list - the same confident
     # wrong answer this file exists to stop.
+    # A split package declares the same array once per package_*(); what the
+    # package set declares is all of them together.
+    found: List[str] = []
     for match in _ARRAY.finditer(text):
         if match.group(1) != name:
             continue
-        return _entries_from(text, match.end())
-    return []
+        found.extend(_entries_from(text, match.end()))
+    return found
 
 
 def _entries_from(text: str, index: int) -> List[str]:

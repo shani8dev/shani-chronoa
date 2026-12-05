@@ -45,9 +45,13 @@ def _pkgbuild_array(name: str) -> list[str]:
     file's formatting rather than the property it means to check.
     """
     pkgbuild = _PKGBUILD.read_text()
-    match = re.search(rf"^{name}=\s*\((.*?)^[ \t]*\)", pkgbuild, re.M | re.S)
-    assert match, f"no {name}=( ... ) array in PKGBUILD"
-    return [token.split(":", 1)[0] for token in shlex.split(match.group(1), comments=True)]
+    # A split PKGBUILD (engine, gtk, tui) sets each array inside its own
+    # package_*() function, indented; the union is what the package set
+    # declares. Indentation is allowed before the name for that reason.
+    blocks = re.findall(rf"^[ \t]*{name}=\s*\((.*?)^[ \t]*\)", pkgbuild, re.M | re.S)
+    assert blocks, f"no {name}=( ... ) array in PKGBUILD"
+    return [token.split(":", 1)[0] for block in blocks
+            for token in shlex.split(block, comments=True)]
 
 
 def _debian_field(field: str) -> list[str]:
