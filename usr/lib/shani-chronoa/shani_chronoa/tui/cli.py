@@ -221,7 +221,8 @@ def main(argv=None) -> int:
             return run_args(client, args)
         from shani_chronoa.tui.app import FullScreen, Inline
 
-        if args.simple:
+        # a dumb terminal cannot move the cursor, which the inline view redraws with
+        if args.simple or (os.environ.get("TERM") == "dumb" and not args.fullscreen):
             return Interactive(client, Renderer(stream=sys.stdout)).run()
         if args.fullscreen:
             return FullScreen(client, stream=sys.stdout).run()

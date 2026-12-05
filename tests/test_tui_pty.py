@@ -37,13 +37,13 @@ def bus():
 
 
 class Terminal:
-    def __init__(self, bus, args, *, stdin_pipe=False):
+    def __init__(self, bus, args, *, stdin_pipe=False, term="dumb"):
         env = os.environ.copy()
         env.update(
             DBUS_SESSION_BUS_ADDRESS=bus.address,
             NO_COLOR="1",
             PYTHONDONTWRITEBYTECODE="1",
-            TERM="dumb",
+            TERM=term,
         )
         env.pop("WAYLAND_DISPLAY", None)
         env.pop("DISPLAY", None)
@@ -234,7 +234,7 @@ def test_print_mode_reads_the_question_from_stdin(bus):
 
 
 def test_the_default_view_keeps_the_conversation_in_scrollback(bus):
-    term = Terminal(bus, [])
+    term = Terminal(bus, [], term="xterm-256color")
     try:
         term.until("Ask Chronoa")
         term.write("hello\r")
@@ -250,7 +250,7 @@ def test_the_default_view_keeps_the_conversation_in_scrollback(bus):
 
 
 def test_the_default_view_quits_on_a_second_ctrl_c(bus):
-    term = Terminal(bus, [])
+    term = Terminal(bus, [], term="xterm-256color")
     try:
         term.until("Ask Chronoa")
         term.write("\x03")
@@ -266,6 +266,16 @@ def test_fullscreen_flag_keeps_the_panel_view(bus):
     try:
         term.until("\x1b[?1049h")
         term.write("/quit\r")
+        assert term.wait() == 0
+    finally:
+        term.close()
+
+
+def test_a_dumb_terminal_gets_the_plain_prompt(bus):
+    term = Terminal(bus, [])                    # TERM=dumb: no cursor movement
+    try:
+        term.until("chronoa>")
+        term.write("/quit\n")
         assert term.wait() == 0
     finally:
         term.close()
