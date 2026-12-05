@@ -997,6 +997,12 @@ def _dispatch(name: str, arguments: dict, by_reference: bool = False,
     # allowed - it never authorises anything.
     malformed = _guardrail_refuses(name, arguments)
     if malformed:
+        # With plan mode on, "supply the argument and call again" sent the model
+        # round to fix a call that would then only meet the plan-mode refusal.
+        # The call cannot run either way, so the reason that matters is said.
+        plan_refusal = planmode.blocked_reason(name)
+        if plan_refusal:
+            return DispatchResult(plan_refusal, verification.Verdict.UNVERIFIED, False)
         return malformed
 
     # **A call the content asked for is not the same call as one the person

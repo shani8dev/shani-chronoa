@@ -35,16 +35,28 @@ def plan_mode_off():
     planmode.set_enabled(False)
 
 
+def _blocked(name: str) -> bool:
+    """Plan mode's own answer: it blocks MUTATING_TOOLS too, not only the
+    consent-gated tools, so a helper choosing by `gated_by` alone picked
+    `accessibility` as "read-only" - a malformed-call reply used to hide it."""
+    was, why = planmode.is_enabled(), planmode.reason()
+    planmode.set_enabled(True, why)
+    try:
+        return bool(planmode.blocked_reason(name))
+    finally:
+        planmode.set_enabled(was, why)
+
+
 def _gated_tool() -> str:
     for name, description in DESCRIPTIONS.items():
-        if gated_by(name, description):
+        if gated_by(name, description) and _blocked(name):
             return name
     pytest.skip("no gated tool to test with")
 
 
 def _ungated_tool() -> str:
-    for name, description in DESCRIPTIONS.items():
-        if not gated_by(name, description) and name != "ask_user":
+    for name in DESCRIPTIONS:
+        if not _blocked(name) and name != "ask_user":
             return name
     pytest.skip("no ungated tool to test with")
 
@@ -153,8 +165,9 @@ class TestWhatItBlocksIsTheMaintainedAnswer:
         one half drops the other, and the half dropped is the half that was
         already there before this change.
 
-        Measured today over 256 tools: **130 blocked**, against 92 for the
-        consent-key answer alone.
+        Measured over 256 tools: **130 blocked**, against 92 for the
+        consent-key answer alone. Re-measured 2026-12-05 over 190 tools, after
+        the sysadmin and device tools moved out: **114 blocked**.
         """
         from shani_chronoa.capabilities import MUTATING_TOOLS, TALKS_ONLY
 
@@ -167,7 +180,7 @@ class TestWhatItBlocksIsTheMaintainedAnswer:
             assert bool(planmode.blocked_reason(name)) is expected, (
                 f"{name}: plan mode disagrees with the maintained answer about "
                 f"whether this changes anything")
-        assert len(expected_blocked) >= 130, (
+        assert len(expected_blocked) >= 110, (
             f"only {len(expected_blocked)} tools blocked - the file-writing tools "
             f"this change was made for would be through again")
 
