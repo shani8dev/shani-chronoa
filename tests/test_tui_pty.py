@@ -231,3 +231,41 @@ def test_print_mode_reads_the_question_from_stdin(bus):
         assert "from the stand-in agent" in term.output
     finally:
         term.close()
+
+
+def test_the_default_view_keeps_the_conversation_in_scrollback(bus):
+    term = Terminal(bus, [])
+    try:
+        term.until("Ask Chronoa")
+        term.write("hello\r")
+        term.until("choice [1]")
+        time.sleep(0.6)              # a digit answers once the approval has been on screen a moment
+        term.write("2")
+        term.until("Approved with Deny.")
+        assert "\x1b[?1049h" not in term.output     # no alternate screen: the terminal keeps it all
+        term.write("/quit\r")
+        assert term.wait() == 0
+    finally:
+        term.close()
+
+
+def test_the_default_view_quits_on_a_second_ctrl_c(bus):
+    term = Terminal(bus, [])
+    try:
+        term.until("Ask Chronoa")
+        term.write("\x03")
+        term.until("Ctrl+C again")
+        term.write("\x03")
+        assert term.wait() == 0
+    finally:
+        term.close()
+
+
+def test_fullscreen_flag_keeps_the_panel_view(bus):
+    term = Terminal(bus, ["--fullscreen"])
+    try:
+        term.until("\x1b[?1049h")
+        term.write("/quit\r")
+        assert term.wait() == 0
+    finally:
+        term.close()

@@ -337,12 +337,13 @@ class FullScreen(Interactive):
         self.state = "ready"
         self.view = None
         if self.screen.isatty:
-            from shani_chronoa.tui.view import FullScreenView
-
             color = "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
-            self.view = FullScreenView(
-                self, self.screen, stream or sys.stdout, color=color
-            )
+            self.view = self._make_view(stream or sys.stdout, color)
+
+    def _make_view(self, stream, color: bool):
+        from shani_chronoa.tui.view import FullScreenView
+
+        return FullScreenView(self, self.screen, stream, color=color)
 
     def _history_lines(self) -> list:
         path = history_path()
@@ -433,6 +434,23 @@ class FullScreen(Interactive):
         self.transcript.append(
             "intro", "Ask a question or open the command palette with Ctrl+P."
         )
+        return self.view.run()
+
+
+class Inline(FullScreen):
+    """The default terminal client: the conversation stays in the terminal's
+    scrollback and only the prompt area at the bottom is redrawn
+    (`inline.InlineView`). Commands, turns and consent are FullScreen's."""
+
+    def _make_view(self, stream, color: bool):
+        from shani_chronoa.tui.inline import InlineScreen, InlineView
+
+        self.screen = InlineScreen(stream=stream)
+        return InlineView(self, self.screen, stream, color=color)
+
+    def run(self) -> int:
+        if not self.screen.isatty or self.view is None:
+            return Interactive.run(self)
         return self.view.run()
 
 

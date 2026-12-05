@@ -58,7 +58,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--simple",
         action="store_true",
-        help="use the line-by-line prompt instead of the full-screen view",
+        help="use the line-by-line prompt (no keys, no colour needed)",
+    )
+    parser.add_argument(
+        "--fullscreen",
+        action="store_true",
+        help="use the full-screen view with side panels instead of the terminal's scrollback",
     )
     parser.add_argument(
         "--no-color", action="store_true", help="never emit ANSI colour"
@@ -214,11 +219,13 @@ def main(argv=None) -> int:
             return run_printed(client, args.question, jsonl=args.json, allow=args.allow)
         if args.command:
             return run_args(client, args)
-        from shani_chronoa.tui.app import FullScreen
+        from shani_chronoa.tui.app import FullScreen, Inline
 
         if args.simple:
             return Interactive(client, Renderer(stream=sys.stdout)).run()
-        return FullScreen(client, stream=sys.stdout).run()
+        if args.fullscreen:
+            return FullScreen(client, stream=sys.stdout).run()
+        return Inline(client, stream=sys.stdout).run()
     except AgentError as exc:
         print(str(exc), file=sys.stderr)
         return 2
