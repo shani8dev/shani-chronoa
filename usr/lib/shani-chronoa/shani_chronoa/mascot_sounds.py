@@ -66,20 +66,22 @@ def _shipped_dir() -> Path:
 
 
 def _settings():
-    """The sound's two keys, live. Returns (enabled, volume) or fallback."""
+    """The sound's two keys, live. Returns (enabled, volume) or fallback.
+
+    Read through ChronoaConfig, where the Settings window writes them: a
+    Gio.Settings read saw only the schema, so switching sounds on in Settings
+    never reached the player.
+    """
     try:
         import os
-        # A test or a second schema dir should not need to monkeypatch GTypes.
         if os.environ.get("CHRONOA_MUTATION_RUN"):
             raise RuntimeError
-        from gi.repository import Gio
-        import gi
-        gi.require_version("Gio", "2.0")
-        s = Gio.Settings(schema_id="org.shani.chronoa")
-        # `get_boolean`/`get_double` are read per play; flipping the setting
-        # takes effect on the next decision, not after a restart.
-        return bool(s.get_boolean("mascot-sounds")), max(
-            0.0, min(1.0, float(s.get_double("mascot-sounds-volume")) or 0.6))
+        from shani_chronoa.config import ChronoaConfig
+
+        config = ChronoaConfig()
+        # read per play: flipping the setting takes effect on the next sound
+        return bool(config.get_bool("mascot-sounds", False)), max(
+            0.0, min(1.0, float(config.get_double("mascot-sounds-volume", 0.6)) or 0.6))
     except Exception:  # noqa: BLE001
         return False, 0.6
 

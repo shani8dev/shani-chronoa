@@ -108,7 +108,7 @@ SELF_REFERENTIAL = frozenset(
 def _python_files():
     for path in REPO.rglob("*.py"):
         rel = path.relative_to(REPO).as_posix()
-        if rel.startswith(("build/", ".git/")):
+        if rel.startswith(("build/", ".git/", "cache/")):   # cache/ is gitignored downloads
             continue
         yield path
 
@@ -167,7 +167,7 @@ def test_every_table_key_is_used_somewhere():
         if not path.is_file() or path.suffix not in TEXT_SUFFIXES:
             continue
         rel = path.relative_to(REPO).as_posix()
-        if rel.startswith(("build/", ".git/")) or rel in SELF_REFERENTIAL:
+        if rel.startswith(("build/", ".git/", "cache/")) or rel in SELF_REFERENTIAL:
             continue
         try:
             corpus.append(path.read_text(encoding="utf-8"))

@@ -171,10 +171,10 @@ def state(config=None) -> dict:
                  "recommended": stt_provision.DEFAULT_MODEL},
         "voice": {"piper": bool(voices.piper_binary()), "voice": voice if voices.voice_installed(voice) else "",
                   "ready": (bool(voices.piper_binary()) and voices.voice_installed(voice))
-                           or (config.get_bool("kokoro-tts-enabled", True) and voices.kokoro_installed(
+                           or (config.get_bool("kokoro-tts-enabled", False) and voices.kokoro_installed(
                                config.get("kokoro-voice", voices.KOKORO_DEFAULT_VOICE))),
                   "chosen": voice if voice in voices.VOICES else "en_US-lessac-medium"},
-        "kokoro": {"installed": voices.kokoro_installed(), "enabled": config.get_bool("kokoro-tts-enabled", True),
+        "kokoro": {"installed": voices.kokoro_installed(), "enabled": config.get_bool("kokoro-tts-enabled", False),
                    "voice": config.get("kokoro-voice", voices.KOKORO_DEFAULT_VOICE)},
         "eyes": {"ocr": bool(shutil.which("tesseract")), "installed": local_vision.installed(),
                  "active": local_vision.active(), "ready": local_vision.available(),
