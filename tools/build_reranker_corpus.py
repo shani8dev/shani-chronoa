@@ -141,7 +141,10 @@ def _shown(path: pathlib.Path, base: pathlib.Path) -> str:
         return str(path)
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    # an optional path writes elsewhere: the suite's run-as-a-script test
+    # rewrote the shipped file, so a test run left the tree modified
+    out = pathlib.Path(argv[0]) if argv else OUT
     rows, stats = build()
     rng = random.Random(SEED + 1)
     rng.shuffle(rows)
@@ -170,13 +173,13 @@ def main() -> int:
         "train": train,
         "held_out": held,
     }
-    OUT.write_text(json.dumps(doc, indent=2) + "\n")
+    out.write_text(json.dumps(doc, indent=2) + "\n")
     print(f"{len(rows)} requests -> {pairs} scored pairs "
           f"({len(train)} train / {len(held)} held out)")
     print(f"  positives the selector already ranks inside its offer: "
           f"{stats['offered']}, outside it: {stats['not_offered']}")
     print(f"  carrying arguments: {stats['with_args']}")
-    print(f"  wrote {_shown(OUT, REPO)}")
+    print(f"  wrote {_shown(out, REPO)}")
     print(f"\nLIMIT: {len(rows) - stats['with_args']} of {len(rows)} cases carry no "
           "arguments, so an argument-level score over the whole corpus is a "
           f"score over {stats['with_args']} rows.")
@@ -184,4 +187,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

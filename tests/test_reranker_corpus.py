@@ -459,17 +459,18 @@ class TestTheScriptItselfRuns:
         assert written["counts"]["requests"] > 150
         assert written["train"] and written["held_out"]
 
-    def test_it_is_runnable_as_a_script(self):
+    def test_it_is_runnable_as_a_script(self, tmp_path):
         env = {"PYTHONDONTWRITEBYTECODE": "1", "PATH": "/usr/bin:/bin"}
+        out = tmp_path / "reranker_corpus.json"   # never the shipped file
         proc = subprocess.run(
-            [sys.executable, str(REPO / "tools" / "build_reranker_corpus.py")],
+            [sys.executable, str(REPO / "tools" / "build_reranker_corpus.py"), str(out)],
             capture_output=True,
             text=True,
             env=env,
             timeout=600,
         )
         assert proc.returncode == 0, proc.stderr[-2000:]
-        written = json.loads((REPO / "tools" / "reranker_corpus.json").read_text())
+        written = json.loads(out.read_text())
         with_args = written["recall"]["with_args"]
         assert f"carrying arguments: {with_args}" in proc.stdout
         assert f"score over {with_args} rows" in proc.stdout
