@@ -46,11 +46,13 @@ def layout(
     sidebar_w: int = 24,
     detail_w: int = 30,
     detail_open: bool = False,
+    force_sidebar: bool = False,
 ) -> dict[str, Rect]:
     """Return the six named rectangles for a terminal of this size.
 
-    Widths: >=100 gives a side-by-side detail pane; 70-99 makes detail a
-    full-height overlay on chat; <70 collapses the sidebar to zero width.
+    Widths: >=100 gives a side-by-side detail pane; 88-99 makes detail a
+    full-height overlay on chat; <88 collapses the sidebar to zero width
+    (detail still opens over the chat). sidebar_w 0 hides it at any width.
     Heights below 6 are clamped so chat always keeps three rows. `detail` is
     zero-sized unless `detail_open` is true.
     """
@@ -78,7 +80,9 @@ def layout(
         rects["chat"] = Rect(side, 1, chat_w, middle_h)
         if detail_open:
             rects["detail"] = Rect(width - detail, 1, detail, middle_h)
-    elif width >= 70:
+    elif width >= 88 or (force_sidebar and width >= 60):
+        # the chat keeps at least 64 columns before the sidebar takes any (at
+        # 80x24 a 24-column sidebar left the conversation 56)
         side = max(0, min(int(sidebar_w), width - 1))
         rects["sidebar"] = Rect(0, 1, side, middle_h)
         rects["chat"] = Rect(side, 1, width - side, middle_h)

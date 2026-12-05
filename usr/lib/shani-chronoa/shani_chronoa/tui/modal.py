@@ -7,6 +7,8 @@ memory and drawn as `*` markers, never echoed to a canvas, stdout or a log.
 
 from __future__ import annotations
 
+import time
+
 from shani_chronoa.tui import layout
 
 _REFUSE = ("interrupt", "escape", "ctrl+c", "ctrl+d", "q", "Q")
@@ -65,7 +67,11 @@ def _options_safe(index: int, count: int) -> str:
 
         return approve.options_safe(index, count)
     except Exception:  # noqa: BLE001 - the hint must never break the modal
-        return f"{index + 1}/{count} (Up/Down, number, Enter, q to refuse)"
+        return f"{index + 1}/{count} (number or Up/Down and Enter; q refuses)"
+
+
+# how long an approval shows before a digit answers it (typed-ahead keys only select)
+SETTLE = 0.4
 
 
 class ApprovalModal:
@@ -79,9 +85,13 @@ class ApprovalModal:
         self.options = [str(option) for option in (event.get("options") or [])]
         self.index = 0
         self.scroll = 0
+        # a number answers at once, as the simple prompt does - but not in the
+        # first moments: a prompt that opens while the person is still typing
+        # must not take a stray digit as a yes
+        self.opened = time.monotonic()
 
     def handle(self, action) -> "str | None":
-        """Digit/arrow select, Enter confirms, q/Esc/Ctrl+C refuse."""
+        """A digit answers (after a moment open), arrows select, Enter confirms, q/Esc/Ctrl+C refuse."""
         key = _key(action)
         count = len(self.options)
         if key in _REFUSE:
@@ -103,6 +113,8 @@ class ApprovalModal:
             number = int(key)
             if 1 <= number <= count:
                 self.index = number - 1
+                if time.monotonic() - self.opened >= SETTLE:
+                    return self.options[self.index]
             return None
         if key in self.options:
             self.index = self.options.index(key)
@@ -112,6 +124,14 @@ class ApprovalModal:
     def hint(self) -> str:
         """The `choice [1]:` marker the pty gates wait for."""
         return f"  choice [{self.index + 1}]: {_options_safe(self.index, len(self.options))}"
+
+    def wanted_height(self, width: int) -> int:
+        """Rows this approval needs at `width`: its words, every option, the hint, the frame."""
+        inner = max(1, width - 2)
+        words = len(layout.wrap("\n".join(_safe(l) for l in self.text.splitlines()), inner)) + len(
+            layout.wrap("\n".join(_safe(l) for l in self.detail.splitlines()), inner)
+        )
+        return max(1, words) + len(self.options) + 1 + 2
 
     def render(self, canvas, rect) -> None:
         x, y, w, h = _bounds(rect)
@@ -130,7 +150,9 @@ class ApprovalModal:
         content = [(line, "bold") for line in question] + [
             (line, "dim") for line in detail
         ]
-        choices = min(len(self.options), max(1, (viewport - 1) // 2))
+        # every option when there is room (the box is sized to fit); at least
+        # one row of the question either way
+        choices = min(len(self.options), max(1, viewport - 2))
         body_rows = viewport - choices - 1
         self.scroll = layout.clamp_scroll(len(content), body_rows, self.scroll)
         show_scroll = len(content) > body_rows

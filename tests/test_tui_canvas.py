@@ -59,13 +59,14 @@ def test_commit_forces_input_row_into_every_frame():
 
     stream = io.StringIO()
     canvas.commit(stream, previous, cursor=None, visible=False, force_rows=(1,))
-    assert stream.getvalue() == "\x1b[2;1H" + "ab  " + "\x1b[K\x1b[?25l"
+    # one synchronized update around the frame (?2026h ... ?2026l)
+    assert stream.getvalue() == "\x1b[?2026h" + "\x1b[2;1H" + "ab  " + "\x1b[K\x1b[?25l" + "\x1b[?2026l"
 
 
 def test_commit_positions_cursor_and_sets_visibility():
     stream = io.StringIO()
     Canvas(1, 2).commit(stream, None, cursor=(2, 3), visible=True)
-    assert stream.getvalue().endswith("\x1b[?25h\x1b[3;4H")
+    assert stream.getvalue().endswith("\x1b[?25h\x1b[3;4H\x1b[?2026l")
     stream = io.StringIO()
     Canvas(1, 2).commit(stream, None, cursor=None, visible=False)
     assert "\x1b[?25l" in stream.getvalue()
@@ -101,7 +102,7 @@ def test_commit_writes_once_flushes_once_and_never_clears_screen():
     assert stream.flushes == 1
     frame = stream.value()
     assert "\x1b[H\x1b[J" not in frame
-    assert frame.startswith("\x1b[1;1Hhi \x1b[K")
+    assert frame.startswith("\x1b[?2026h\x1b[1;1Hhi \x1b[K")
     assert snapshot.diff(None) == [(0, "hi "), (1, "   ")]
 
     stream2 = CountingStream()

@@ -43,7 +43,9 @@ class Screen:
             return
         self._saved = termios.tcgetattr(self._fd)
         tty.setraw(self._fd)
-        self._stream.write("\x1b[?1049h\x1b[?25l\x1b[2J\x1b[H")
+        # bracketed paste: a pasted block arrives as one, so its newlines are
+        # not each an Enter that sends a line of it
+        self._stream.write("\x1b[?1049h\x1b[?2004h\x1b[?25l\x1b[2J\x1b[H")
         self._stream.flush()
         self._in_alternate = True
 
@@ -52,9 +54,21 @@ class Screen:
             return
         if self._saved is not None:
             termios.tcsetattr(self._fd, termios.TCSADRAIN, self._saved)
-        self._stream.write("\x1b[?25h\x1b[?1049l")
+        self._stream.write("\x1b[?2004l\x1b[?25h\x1b[?1049l")
         self._stream.flush()
         self._in_alternate = False
+
+    def _read_paste(self) -> str:
+        """The pasted text up to the terminal's end mark (ESC [ 201 ~)."""
+        data = b""
+        end = b"\x1b[201~"
+        while not data.endswith(end):
+            if not select.select([self._fd], [], [], 1.0)[0]:
+                break                      # no end mark: take what came
+            data += os.read(self._fd, 65536)
+        if data.endswith(end):
+            data = data[: -len(end)]
+        return data.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
 
     def size(self) -> tuple:
         try:
@@ -156,6 +170,13 @@ class Screen:
             third = os.read(self._fd, 1)
             if third == b"Z":
                 return "shift_tab"
+            if third == b"2":
+                seq = third
+                while not seq.endswith(b"~") and len(seq) < 6 and select.select([self._fd], [], [], 0.05)[0]:
+                    seq += os.read(self._fd, 1)
+                if seq == b"200~":
+                    return "paste:" + self._read_paste()
+                return "escape"
             if third in (b"5", b"6") and select.select([self._fd], [], [], 0.01)[0]:
                 os.read(self._fd, 1)  # the trailing '~' of PgUp/PgDn
             return {
@@ -168,6 +189,8 @@ class Screen:
                 b"5": "pageup",
                 b"6": "pagedown",
             }.get(third, "escape")
+        if first == b"\x02":  # Ctrl+B: the sidebar shown or hidden
+            return "control:b"
         if first == b"\x10":  # Ctrl+P: the palette
             return "control:p"
         if first == b"\x0f":  # Ctrl+O: the detail pane
@@ -207,6 +230,19 @@ class LineEditor:
         self.matches: List[str] = []
         self.match_index = 0
         self._match_start = self._match_end = 0
+        self.pastes: dict = {}       # "[paste #n +k lines]" -> the text it stands for
+
+    def paste(self, text: str) -> None:
+        """A paste: short single lines as typed; a block or a long one as a
+        placeholder the line can hold, sent in full (`take`)."""
+        text = str(text)
+        if "\n" not in text.strip("\n") and len(text) <= 1000:
+            self.insert(text.strip("\n"))
+            return
+        lines = text.strip("\n").count("\n") + 1
+        token = f"[paste #{len(self.pastes) + 1} +{lines} lines]"
+        self.pastes[token] = text.strip("\n")
+        self.insert(token)
 
     def insert(self, chars: str) -> None:
         self.matches = []
@@ -243,6 +279,9 @@ class LineEditor:
         if line.strip():
             self.history.append(line)
         self._index = len(self.history)
+        for token, text in self.pastes.items():
+            line = line.replace(token, text)
+        self.pastes = {}
         self.set("")
         return line
 

@@ -139,12 +139,16 @@ class Canvas:
             if 0 <= row < self.rows and row not in changed:
                 changed[row] = self._render_row(self._cells[row])
 
-        out: list[str] = []
+        # one synchronized update: a terminal that knows it shows the frame
+        # whole, never half-drawn (others ignore the two marks)
+        out: list[str] = ["\x1b[?2026h"] if changed else []
         for row in sorted(changed):
             out.append(f"\x1b[{row + 1};1H" + changed[row] + "\x1b[K")
         out.append("\x1b[?25h" if visible else "\x1b[?25l")
         if cursor is not None:
             out.append(f"\x1b[{max(0, cursor[0]) + 1};{max(0, cursor[1]) + 1}H")
+        if changed:
+            out.append("\x1b[?2026l")
         stream.write("".join(out))
         stream.flush()
 

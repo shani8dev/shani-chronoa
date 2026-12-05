@@ -90,8 +90,10 @@ def render(kind: str, text: str, width: int):
     for source in text.split("\n"):
         line = sanitize(source.expandtabs(4))
         if kind != "reply":
-            # Printed command results already carry their own indentation.
-            yield from _wrap([(line, style)], width, prefix=prefix, preserve=not prefix)
+            # Printed command results (no kind) already carry their own
+            # indentation, so they wrap by character; what a person typed and
+            # the intro wrap by word ("Ctrl" / "+P." split a key name).
+            yield from _wrap([(line, style)], width, prefix=prefix, preserve=not prefix and kind == "")
             prefix = ""
             continue
         fence = _FENCE.match(line)

@@ -101,7 +101,7 @@ def _clear(stream: TextIO) -> None:
 
 def options_safe(index: int, count: int) -> str:
     """The one-line hint; kept separate so it can be tested without a TTY."""
-    return f"{index + 1}/{count} (Up/Down, number, Enter, q to refuse)"
+    return f"{index + 1}/{count} (a number answers; Up/Down and Enter; q refuses)"
 
 
 def choose(

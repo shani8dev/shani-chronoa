@@ -9,6 +9,7 @@ method and no dependency beyond the standard library.
 
 from __future__ import annotations
 
+import time
 from collections import deque
 from typing import Optional
 
@@ -45,6 +46,11 @@ class FullScreenView:
         self.stream = stream
         self.color = color
         self.rects: dict = {}
+        self.sidebar_hidden = False       # Ctrl+B: the conversation full width
+        self.sidebar_forced = False       # Ctrl+B on a narrow terminal: shown anyway
+        self._quit_armed = 0.0            # when an idle Ctrl+C asked for a second one
+        self._busy_since = 0.0            # when the current turn started (the working line's seconds)
+        self._busy_shown = -1
         self.focus = "input"
         self.scroll = 0
         self.detail_scroll = 0
@@ -100,7 +106,9 @@ class FullScreenView:
         if (width, height) != self._size:
             self._size = (width, height)
             self.screen.on_resize()
-        rects = layout.layout(width, height, detail_open=self.detail_open)
+        rects = layout.layout(width, height, detail_open=self.detail_open,
+                              sidebar_w=0 if self.sidebar_hidden else 24,
+                              force_sidebar=self.sidebar_forced)
         self.rects = rects
         if self.focus == "sidebar" and not rects["sidebar"].w:
             self.focus = "input"
@@ -130,8 +138,17 @@ class FullScreenView:
                 else layout.Rect(0, 0, width, height)
             )
             margin = max(0, (width - 86) // 2)
+            box_x, box_w = margin, width - 2 * margin
+            box_h = region.h
+            chat = self.rects.get("chat") if isinstance(getattr(self, "rects", None), dict) else None
+            if chat is not None and chat.w >= 30 and hasattr(self.modal, "wanted_height"):
+                box_x, box_w = chat.x, chat.w      # inside the chat pane, over nothing else
+            # an approval is sized to what it says and sits at the foot of the
+            # chat: the conversation that led to it stays readable above
+            if hasattr(self.modal, "wanted_height"):
+                box_h = min(region.h, self.modal.wanted_height(box_w))
             self.modal.render(
-                canvas, layout.Rect(margin, region.y, width - 2 * margin, region.h)
+                canvas, layout.Rect(box_x, region.y + region.h - box_h, box_w, box_h)
             )
         cursor = (
             (row, col)
@@ -173,9 +190,15 @@ class FullScreenView:
             visible_cols += layout.cell_width(before[start])
         tail = before[start:]
         canvas.text(rect.y, rect.x, PROMPT, "accent")
+        if self.app.session and not self._busy_since:
+            self._busy_since = time.monotonic()
+        elif not self.app.session:
+            self._busy_since = 0.0
         if not editor.value:
+            secs = int(time.monotonic() - self._busy_since) if self._busy_since else 0
+            self._busy_shown = secs
             hint = (
-                "Working… Ctrl+C to cancel"
+                f"Working… {secs}s · Esc to stop"
                 if self.app.session
                 else "Ask Chronoa or type /"
             )
@@ -195,18 +218,18 @@ class FullScreenView:
             hint = (
                 "PgUp/PgDn scroll"
                 if self.app.state == "cancelling"
-                else "Ctrl+C cancel · PgUp/PgDn scroll"
+                else "Esc or Ctrl+C stop · PgUp/PgDn scroll"
             )
+        elif time.monotonic() - self._quit_armed < 1.5 and not self.app.editor.value:
+            hint = "Press Ctrl+C again to quit (Ctrl+D quits too)"
         elif self.app.editor.value.startswith("/") or "@" in self.app.editor.value:
-            hint = "Ctrl+Space complete · Enter send · Ctrl+P palette"
+            hint = "Tab complete · Enter send · Ctrl+P palette"
         else:
             hint = "/help commands · Ctrl+P palette"
             if rect.w >= 55:
                 hint += " · Ctrl+O details"
             if rect.w >= 84:
                 hint = "/help commands · Ctrl+P palette · Ctrl+O details · @file attach · Tab focus · PgUp/PgDn scroll"
-            if rect.w >= 119:
-                hint += " · Ctrl+Space complete"
         canvas.text(rect.y, rect.x, layout.clip(hint, rect.w), "dim")
 
     def _draw_sidebar(self, canvas, rect) -> None:
@@ -313,6 +336,10 @@ class FullScreenView:
                 if action == "eof":
                     break
                 if action == "idle":
+                    # the "press Ctrl+C again" hint goes when its moment has passed
+                    if self._quit_armed and time.monotonic() - self._quit_armed >= 1.5:
+                        self._quit_armed = 0.0
+                        self.dirty = True
                     continue
                 self.handle(action)
         finally:
@@ -321,7 +348,10 @@ class FullScreenView:
 
     def during_turn(self) -> None:
         action = self.screen.read_key(timeout=0)
-        if action == "interrupt":
+        # the working line counts seconds
+        if int(time.monotonic() - self._busy_since) != self._busy_shown:
+            self.dirty = True
+        if action in ("interrupt", "escape"):     # Esc stops it too, as in other terminals' agents
             turn = self.app.session.current_turn
             if turn and self.app.client.cancel(turn):
                 self.app.state = "cancelling"
@@ -347,6 +377,12 @@ class FullScreenView:
         if self.palette is not None:
             self._handle_palette(action)
             return
+        # Tab completes on the prompt when there is something to complete (a
+        # /command or an @file); with nothing to complete it moves the focus,
+        # as before. Typing "/mo" Tab used to jump to the sidebar, and what came
+        # next went there instead of the prompt.
+        if action == "tab" and self.focus == "input" and self._completable():
+            action = "complete"
         if action in ("tab", "shift_tab"):
             delta = 1 if action == "tab" else -1
             focusable = _FOCUS if self.rects["sidebar"].w else ("input", "detail")
@@ -365,6 +401,17 @@ class FullScreenView:
             return
         if action == "control:p":
             self.open_palette()
+            return
+        if action == "control:b":
+            # wide: shown by default, Ctrl+B hides it; narrow: hidden, Ctrl+B shows it
+            if self._size[0] < 88:
+                self.sidebar_forced = not self.sidebar_forced
+                self.sidebar_hidden = False
+            else:
+                self.sidebar_hidden = not self.sidebar_hidden
+            if self.sidebar_hidden and self.focus == "sidebar":
+                self.focus = "input"
+            self.dirty = True
             return
         if action == "control:o":
             self.toggle_detail()
@@ -432,6 +479,12 @@ class FullScreenView:
             if self._size[0] < 100:
                 self.detail_open = False
 
+    def _completable(self) -> bool:
+        editor = self.app.editor
+        left = editor.value[: editor.cursor]
+        token = left[max(left.rfind(" "), left.rfind("\t")) + 1 :]
+        return left.lstrip().startswith("/") or token.startswith("@")
+
     def _handle_input(self, action: str) -> None:
         editor = self.app.editor
         if action == "enter":
@@ -445,14 +498,22 @@ class FullScreenView:
             turn = self.app.session.current_turn if self.app.session else ""
             if turn and self.app.client.cancel(turn):
                 self.app.transcript.append("notice", "Turn cancelled.")
-            else:
+            elif editor.value:
                 editor.value, editor.cursor = "", 0
+                editor.pastes = {}
+            elif time.monotonic() - self._quit_armed < 1.5:
+                self.app.stop = True             # a second Ctrl+C on an empty prompt
+            else:
+                self._quit_armed = time.monotonic()   # the footer says to press again
         elif action == "backspace":
             self.completion = []
             editor.backspace()
         elif action.startswith("text:"):
             self.completion = []
             editor.insert(action[5:])
+        elif action.startswith("paste:"):
+            self.completion = []
+            editor.paste(action[6:])
         elif action in ("left", "right", "home", "end"):
             self.completion = []
             editor.move(action)
