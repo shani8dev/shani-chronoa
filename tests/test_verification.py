@@ -50,7 +50,10 @@ class TestVerdicts:
 
     def test_passing_command_verifies(self, tmp_path, monkeypatch):
         mod = _module(
-            tmp_path, "okcmd", "POST_CONDITION = ['true']\ndef run(a):\n    return 'x'\n", monkeypatch
+            tmp_path,
+            "okcmd",
+            "POST_CONDITION = ['true']\ndef run(a):\n    return 'x'\n",
+            monkeypatch,
         )
         assert verification.verify(mod).verdict is Verdict.VERIFIED
 
@@ -67,11 +70,12 @@ class TestVerdicts:
         """
         says_absent = tmp_path / "saysabsent"
         says_absent.write_text(
-            "#!/bin/sh\necho 'the file is not there' >&2\nexit 2\n",
-            encoding="utf-8")
+            "#!/bin/sh\necho 'the file is not there' >&2\nexit 2\n", encoding="utf-8"
+        )
         says_absent.chmod(0o755)
         mod = _module(
-            tmp_path, "badcmd",
+            tmp_path,
+            "badcmd",
             f"POST_CONDITION = [{str(says_absent)!r}]\ndef run(a):\n    return 'x'\n",
             monkeypatch,
         )
@@ -80,7 +84,8 @@ class TestVerdicts:
         assert "VERIFICATION FAILED" in result.suffix
         assert "the file is not there" in result.suffix, (
             "the checker's own sentence is the evidence and it is not quoted: "
-            f"{result.suffix!r}")
+            f"{result.suffix!r}"
+        )
 
     def test_a_raising_post_condition_does_not_crash_the_action_path(
         self, tmp_path, monkeypatch
@@ -97,7 +102,9 @@ class TestVerdicts:
         assert "RuntimeError" in result.evidence
 
     def test_a_missing_module_is_unverified(self):
-        assert verification.verify("no.such.module.anywhere").verdict is Verdict.UNVERIFIED
+        assert (
+            verification.verify("no.such.module.anywhere").verdict is Verdict.UNVERIFIED
+        )
 
 
 class TestCallablePostConditions:
@@ -131,7 +138,10 @@ class TestExecuteToolReportsTheVerdict:
         from shani_chronoa import tools
 
         mod = _module(
-            tmp_path, "unver", "def run(a):\n    return 'All done successfully.'\n", monkeypatch
+            tmp_path,
+            "unver",
+            "def run(a):\n    return 'All done successfully.'\n",
+            monkeypatch,
         )
         tools._HANDLER_FNS[mod] = _import_module(mod).run
         out = tools.execute_tool(mod, {})
@@ -152,13 +162,17 @@ class TestExecuteToolReportsTheVerdict:
         out = tools.execute_tool(mod, {})
         assert "VERIFICATION FAILED" in out
         assert "the file was never created" in out
-        assert "Created the file." in out, "the skill's own claim is still shown, for contrast"
+        assert "Created the file." in out, (
+            "the skill's own claim is still shown, for contrast"
+        )
 
 
 class TestTheRealClipboardRoundTrip:
     """The one production post-condition, exercised against the real display."""
 
     def test_write_then_read_back_agrees(self):
+        if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+            pytest.skip("the clipboard needs a display; this run has none")
         pytest.importorskip("shani_chronoa.skills.clipboard")
         from shani_chronoa.skills import clipboard as skill
 
@@ -174,6 +188,8 @@ class TestTheRealClipboardRoundTrip:
         assert evidence == "clipboard read-back matches"
 
     def test_a_mismatched_expectation_is_caught(self):
+        if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+            pytest.skip("the clipboard needs a display; this run has none")
         pytest.importorskip("shani_chronoa.skills.clipboard")
         from shani_chronoa.skills import clipboard as skill
 
@@ -207,12 +223,14 @@ class TestTheClipboardArgvIsPerBackend:
 
     def test_the_wayland_read_does_not_carry_an_xclip_flag(self):
         from shani_chronoa.skills import clipboard as skill
+
         argv = skill._read_argv(self.WAYLAND)
         assert argv == ["/usr/bin/wl-paste", "--no-newline"], argv
         assert "-o" not in argv and "-selection" not in argv, argv
 
     def test_the_wayland_write_does_not_carry_an_xclip_flag(self):
         from shani_chronoa.skills import clipboard as skill
+
         argv = skill._write_argv(self.WAYLAND)
         assert argv == ["/usr/bin/wl-copy", "--type", "text/plain;charset=utf-8"], argv
         assert "-selection" not in argv, argv
@@ -220,22 +238,39 @@ class TestTheClipboardArgvIsPerBackend:
     def test_the_x11_forms_are_unchanged(self):
         """The X11 pair is what the single shared form was correct for."""
         from shani_chronoa.skills import clipboard as skill
-        assert skill._read_argv(self.X11) == ["/usr/bin/xclip", "-selection",
-                                              "clipboard", "-o"]
-        assert skill._write_argv(self.X11) == ["/usr/bin/xclip", "-selection",
-                                               "clipboard"]
+
+        assert skill._read_argv(self.X11) == [
+            "/usr/bin/xclip",
+            "-selection",
+            "clipboard",
+            "-o",
+        ]
+        assert skill._write_argv(self.X11) == [
+            "/usr/bin/xclip",
+            "-selection",
+            "clipboard",
+        ]
 
     def test_a_session_nobody_declared_falls_back_to_the_x11_form(self):
         """Fail toward the form that at least has a chance, not toward silence."""
         from shani_chronoa.skills import clipboard as skill
+
         unknown = ("", "/usr/bin/tool", "/usr/bin/tool")
-        assert skill._read_argv(unknown) == ["/usr/bin/tool", "-selection",
-                                             "clipboard", "-o"]
-        assert skill._write_argv(unknown) == ["/usr/bin/tool", "-selection",
-                                              "clipboard"]
+        assert skill._read_argv(unknown) == [
+            "/usr/bin/tool",
+            "-selection",
+            "clipboard",
+            "-o",
+        ]
+        assert skill._write_argv(unknown) == [
+            "/usr/bin/tool",
+            "-selection",
+            "clipboard",
+        ]
 
     def test_the_two_backends_never_share_an_argv(self):
         """The property that was violated: one argv covering both backends."""
         from shani_chronoa.skills import clipboard as skill
+
         assert skill._read_argv(self.WAYLAND) != skill._read_argv(self.X11)
         assert skill._write_argv(self.WAYLAND) != skill._write_argv(self.X11)

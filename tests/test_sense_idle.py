@@ -134,7 +134,13 @@ class TestTheMessage:
         `idle-sense-enabled` while the Settings row is titled "Idle time". Both
         halves are asserted now - the label is present and the key is not -
         because either alone is satisfiable by a sentence naming both things.
+
+        The sense ships on now. Shut it so the *gate* answers; with it on and
+        no X display, the unreadable-clock answer wins and names no row.
         """
+        from shani_chronoa.config import ChronoaConfig
+
+        ChronoaConfig().set("idle-sense-enabled", "false")
         said = I._run({})
         assert "Idle time" in said, said
         assert "idle-sense-enabled" not in said, said
