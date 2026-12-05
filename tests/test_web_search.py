@@ -139,8 +139,9 @@ class TestConsentGate:
     """Nothing reaches the network unless both gates are open."""
 
     def test_refused_when_web_sense_is_off(self, chronoa_config, canned_page):
-        # Given: privacy mode off but the web sense left at its default
+        # Given: privacy mode off and the web sense shut (it ships on now)
         chronoa_config.set("privacy-mode", "false")
+        chronoa_config.set("web-sense-enabled", "false")
         assert not chronoa_config.web_sense_enabled
         from shani_chronoa.skills.web_search import _run
         # When: the skill is invoked
@@ -175,6 +176,7 @@ class TestConsentGate:
 
     def test_sense_run_refused_when_web_sense_is_off(self, chronoa_config, canned_page):
         # Given: the sense's own entry point, with consent denied
+        chronoa_config.set("web-sense-enabled", "false")
         assert not chronoa_config.web_sense_enabled
         from shani_chronoa.senses.web import _run
         # When: it is asked to fetch

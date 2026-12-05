@@ -8,12 +8,16 @@ files, or call external MCP tools with nobody watching. Now a remote turn's
 risky call is asked about on screen every time - switch on or not, earlier
 session grants ignored - and refused when nobody is there.
 """
+
 import pathlib
 import sys
 
 import pytest
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "usr" / "lib" / "shani-chronoa"))
+sys.path.insert(
+    0,
+    str(pathlib.Path(__file__).resolve().parents[1] / "usr" / "lib" / "shani-chronoa"),
+)
 
 from shani_chronoa import permissions, tools  # noqa: E402
 
@@ -27,9 +31,17 @@ class _SwitchOn:
 def world(monkeypatch):
     asked = []
 
-    def decide(action, resource, key, describe="", offer_cancel=False, preview=None, fresh=False):
+    def decide(
+        action,
+        resource,
+        key,
+        describe="",
+        offer_cancel=False,
+        preview=None,
+        fresh=False,
+    ):
         asked.append({"action": action, "describe": describe, "fresh": fresh})
-        return None                    # "no", so nothing runs either way
+        return None  # "no", so nothing runs either way
 
     monkeypatch.setattr(permissions, "decide", decide)
     monkeypatch.setattr(tools.config_mod, "ChronoaConfig", lambda: _SwitchOn())
@@ -63,26 +75,39 @@ def test_remote_asks_even_with_the_switch_on(world, monkeypatch):
     assert "did not allow" in out
 
 
-def test_at_the_desk_a_switch_that_is_on_still_means_on(world, monkeypatch):
+def test_at_the_desk_a_destructive_call_is_asked_even_with_the_switch_on(
+    world, monkeypatch
+):
+    # A destructive call is asked about every time, switch on or off. The
+    # switch says the action is available, not that this call was approved.
     monkeypatch.setattr(permissions, "can_ask", lambda: True)
     tools.set_current_channel("")
-    tools.execute_tool("run_command", {"command": "true"})
-    assert world == [], "a local turn was asked although its switch is on"
+    out = _text(tools.execute_tool("run_command", {"command": "true"}))
+    assert len(world) == 1, "a destructive call ran at the desk without asking"
+    assert world[0]["fresh"] is False, "a local call was asked as if it were remote"
+    assert "did not allow" in out, out
 
 
 def test_an_earlier_session_grant_does_not_answer_a_remote_turn(world, monkeypatch):
     monkeypatch.setattr(permissions, "can_ask", lambda: True)
-    permissions.add_rule("run_command", "*", permissions.Decision.ALLOW_SESSION, session_only=True)
+    permissions.add_rule(
+        "run_command", "*", permissions.Decision.ALLOW_SESSION, session_only=True
+    )
     tools.set_current_channel("phone")
     tools.execute_tool("run_command", {"command": "true"})
-    assert len(world) == 1, "a desk-time session grant let a remote message run a command"
+    assert len(world) == 1, (
+        "a desk-time session grant let a remote message run a command"
+    )
 
 
 def test_fresh_questions_do_not_offer_this_session(monkeypatch):
     from shani_chronoa import ask_bridge
+
     seen = []
     monkeypatch.setattr(ask_bridge, "has_presenter", lambda: True)
-    monkeypatch.setattr(ask_bridge, "ask", lambda q, options, **k: seen.append(options) or "")
+    monkeypatch.setattr(
+        ask_bridge, "ask", lambda q, options, **k: seen.append(options) or ""
+    )
     permissions.clear()
     # An ordinary tool, which *does* offer "this session" when not fresh -
     # so the comparison below can fail.
@@ -96,6 +121,7 @@ def test_fresh_questions_do_not_offer_this_session(monkeypatch):
 def test_the_assistant_tells_the_tools_which_channel_asked(monkeypatch):
     import asyncio
     from shani_chronoa.assistant import Assistant
+
     channels = []
     real = tools.set_current_channel
 
@@ -117,17 +143,30 @@ def test_decide_itself_asks_again_when_fresh(monkeypatch):
     """`decide()` has its own "already allowed this session" shortcut; a fresh
     question must go past it to the person, not answer from the record."""
     from shani_chronoa import ask_bridge
+
     asked = []
     monkeypatch.setattr(ask_bridge, "has_presenter", lambda: True)
-    monkeypatch.setattr(ask_bridge, "ask",
-                        lambda q, options, **k: asked.append(q) or permissions.ALLOW_ONCE_CHOICE)
+    monkeypatch.setattr(
+        ask_bridge,
+        "ask",
+        lambda q, options, **k: asked.append(q) or permissions.ALLOW_ONCE_CHOICE,
+    )
     permissions.clear()
     try:
-        permissions.add_rule("take_screenshot", "*", permissions.Decision.ALLOW_SESSION,
-                             session_only=True)
-        assert permissions.decide("take_screenshot", "*", "vision-sense-enabled") == \
-            permissions.Decision.ALLOW_SESSION and asked == [], "precondition: the shortcut exists"
+        permissions.add_rule(
+            "take_screenshot",
+            "*",
+            permissions.Decision.ALLOW_SESSION,
+            session_only=True,
+        )
+        assert (
+            permissions.decide("take_screenshot", "*", "vision-sense-enabled")
+            == permissions.Decision.ALLOW_SESSION
+            and asked == []
+        ), "precondition: the shortcut exists"
         permissions.decide("take_screenshot", "*", "vision-sense-enabled", fresh=True)
-        assert len(asked) == 1, "a fresh question was answered from an old session grant"
+        assert len(asked) == 1, (
+            "a fresh question was answered from an old session grant"
+        )
     finally:
         permissions.clear()

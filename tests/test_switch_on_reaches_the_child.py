@@ -11,12 +11,16 @@ The dispatcher reads the switch in this process and hands the child the same
 one-key grant. Captured at the boundary - the argv the sandbox is given - so
 the test does not depend on bubblewrap being installed.
 """
+
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "usr" / "lib" / "shani-chronoa"))
+sys.path.insert(
+    0,
+    str(pathlib.Path(__file__).resolve().parents[1] / "usr" / "lib" / "shani-chronoa"),
+)
 
-from shani_chronoa import buildmode, config as config_mod, tools  # noqa: E402
+from shani_chronoa import buildmode, config as config_mod, permissions, tools  # noqa: E402
 from shani_chronoa.config import CONSENT_GRANT_ENV, ChronoaConfig  # noqa: E402
 
 
@@ -43,11 +47,17 @@ def test_a_switch_that_is_on_is_handed_to_the_child(tmp_path, monkeypatch):
     ChronoaConfig().set("run-command-enabled", "true")
     buildmode.set_enabled(True)
     buildmode.set_project(str(project))
+    # run_command is destructive, so a switch that is on is not a standing
+    # yes: the call needs a grant on record before it reaches the sandbox.
+    permissions.add_rule(
+        "run_command", "*", permissions.Decision.ALLOW_ONCE, session_only=True
+    )
     try:
         argv = _child_argv(monkeypatch, "run_command", {"command": "true"})
     finally:
         buildmode.set_project("")
         buildmode.set_enabled(False)
+        permissions.clear(session_only=True)
     assert _grants(argv) == [f"{CONSENT_GRANT_ENV}=run-command-enabled"], argv
 
 

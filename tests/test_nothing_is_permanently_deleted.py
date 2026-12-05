@@ -68,14 +68,23 @@ def granted(gsettings_env):
     invisible: a write that silently does nothing and a write that worked are the
     same call and the same exit status.
     """
+    from shani_chronoa import permissions
     from shani_chronoa.config import ChronoaConfig
+
     config = ChronoaConfig()
     config.set("file-delete-enabled", "true")
     granted_ok = config.get_bool("file-delete-enabled", False)
+    # A destructive tool is asked about every time, switch on or off; with
+    # nobody to ask it is refused at dispatch. The person's "allow this once"
+    # is what a real delete has - so that is what is recorded here.
+    permissions.add_rule(
+        "delete_file", "*", permissions.Decision.ALLOW_ONCE, session_only=True
+    )
     try:
         yield
     finally:
         config.set("file-delete-enabled", "false")
+        permissions.clear(session_only=True)
     assert granted_ok, (
         "consent did not take, so every assertion in this test would be measuring "
         "the permission gate rather than the delete"
@@ -119,6 +128,7 @@ def _in_trashbox(trash, name):
 
 def _verdict(module_arguments):
     from shani_chronoa import verification
+
     return verification.verify("shani_chronoa.skills.delete_file", module_arguments)
 
 
@@ -160,7 +170,9 @@ class TestNothingIsPermanentlyDeleted:
         properties = delete_file.SCHEMA["function"]["parameters"]["properties"]
         assert set(properties) == {"path"}, sorted(properties)
 
-    def test_a_caller_still_sending_recursive_is_not_refused(self, granted, a_real_trash):
+    def test_a_caller_still_sending_recursive_is_not_refused(
+        self, granted, a_real_trash
+    ):
         """**Measured, not assumed: `guardrail` *ignores* an argument the schema
         does not declare** rather than refusing it, so dropping the parameter
         cannot break a rule or a model already in the habit of sending it. If
@@ -168,14 +180,17 @@ class TestNothingIsPermanentlyDeleted:
         removal needs a deprecation path - which is exactly when somebody should
         find out."""
         from shani_chronoa import guardrail
+
         target = _in_trashbox(a_real_trash, "thing")
         target.write_text("x")
-        result = guardrail.check("delete_file",
-                                 {"path": str(target), "recursive": True},
-                                 delete_file.SCHEMA)
+        result = guardrail.check(
+            "delete_file", {"path": str(target), "recursive": True}, delete_file.SCHEMA
+        )
         assert result.should_run, result.message
 
-    def test_the_answer_says_it_is_recoverable_and_never_claims_permanence(self, granted, a_real_trash):
+    def test_the_answer_says_it_is_recoverable_and_never_claims_permanence(
+        self, granted, a_real_trash
+    ):
         """The string is what reaches the model and the person, so a sentence
         reading "deleted" with no mention of the trash is the confident-wrong
         answer in its most likely place."""
@@ -198,9 +213,13 @@ class TestADeleteIsRecoverable:
         assert trashed.is_file(), "and be sitting in the trash"
         assert trashed.read_text() == "the thing itself\n", "with its contents intact"
         record = a_real_trash / "info" / "note.txt.trashinfo"
-        assert record.is_file(), "and carry a restore record, or no file manager can restore it"
+        assert record.is_file(), (
+            "and carry a restore record, or no file manager can restore it"
+        )
 
-    def test_a_whole_directory_goes_as_one_recoverable_item(self, granted, a_real_trash):
+    def test_a_whole_directory_goes_as_one_recoverable_item(
+        self, granted, a_real_trash
+    ):
         """**The shape of the incident.** One directory, many files, one entry -
         so restoring it restores the folder rather than leaving a pile of loose
         files for a person to reassemble."""
@@ -230,6 +249,7 @@ class TestADeleteIsRecoverable:
         deliberately loose: the claim under test is "not proportional to size",
         not a benchmark.
         """
+
         def tree(count):
             d = _in_trashbox(a_real_trash, f"tree{count}")
             for i in range(count):
@@ -247,7 +267,9 @@ class TestADeleteIsRecoverable:
         delete_file._run({"path": str(big)})
         big_seconds = time.monotonic() - started
 
-        assert (a_real_trash / "files" / f"tree{2000}").is_dir(), "the big tree must be recoverable too"
+        assert (a_real_trash / "files" / f"tree{2000}").is_dir(), (
+            "the big tree must be recoverable too"
+        )
         # 400x the files, and allowed 40x the time - loose enough to survive a
         # loaded machine, tight enough that a per-file unlink loop (which would
         # be ~2000 syscalls) could not pass.
@@ -262,7 +284,9 @@ class TestTheRefusalsAreRefusals:
     checked "the file is still there" would pass on a fallback that removed it a
     different way."""
 
-    def test_a_missing_path_is_refused_and_nothing_is_touched(self, granted, a_real_trash):
+    def test_a_missing_path_is_refused_and_nothing_is_touched(
+        self, granted, a_real_trash
+    ):
         target = _in_trashbox(a_real_trash, "never-existed.txt")
         said = delete_file._run({"path": str(target)})
         assert "does not exist" in said, said
@@ -298,7 +322,9 @@ class TestTheRefusalsAreRefusals:
         )
         assert root.exists(), "and whatever happens, `/` is still there"
 
-    def test_no_gio_is_a_refusal_rather_than_a_silent_permanent_delete(self, granted, a_real_trash, monkeypatch):
+    def test_no_gio_is_a_refusal_rather_than_a_silent_permanent_delete(
+        self, granted, a_real_trash, monkeypatch
+    ):
         """**The failure mode this change exists to prevent, tested directly.**
 
         If `gio` is missing, the honest answer is "I cannot do this safely". The
@@ -310,8 +336,9 @@ class TestTheRefusalsAreRefusals:
         target = _in_trashbox(a_real_trash, "precious.txt")
         target.write_text("do not lose me\n")
         real_which = shutil.which
-        monkeypatch.setattr(shutil, "which",
-                            lambda name: None if name == "gio" else real_which(name))
+        monkeypatch.setattr(
+            shutil, "which", lambda name: None if name == "gio" else real_which(name)
+        )
 
         said = delete_file._run({"path": str(target)})
 
@@ -319,7 +346,9 @@ class TestTheRefusalsAreRefusals:
         assert target.read_text() == "do not lose me\n"
         assert "gio is not installed" in said, said
 
-    def test_gio_failing_is_reported_as_gio_failed_not_as_a_delete(self, granted, a_real_trash, monkeypatch):
+    def test_gio_failing_is_reported_as_gio_failed_not_as_a_delete(
+        self, granted, a_real_trash, monkeypatch
+    ):
         """A `gio` that exits non-zero is the per-filesystem case, and the refusal
         has to name it - otherwise the caller concludes the file was deleted."""
         target = _in_trashbox(a_real_trash, "elsewhere.txt")
@@ -378,7 +407,9 @@ class TestThePostConditionCannotBeSatisfiedByARefusal:
 
         verdict = _verdict({"path": str(target)})
         assert verdict.verdict.value != "verified", verdict.evidence
-        assert "never there" in verdict.evidence or "restore record" in verdict.evidence, verdict.evidence
+        assert (
+            "never there" in verdict.evidence or "restore record" in verdict.evidence
+        ), verdict.evidence
 
     def test_gone_with_no_record_at_all_is_not_verified(self, granted, a_real_trash):
         """**Written because the mutation set found this had no witness.**
@@ -400,7 +431,9 @@ class TestThePostConditionCannotBeSatisfiedByARefusal:
         # is the mirror of the "a control that fails on correct output" trap.
         assert "trash" in checked.evidence, checked.evidence
 
-    def test_a_record_with_no_file_beside_it_is_not_verified(self, granted, a_real_trash):
+    def test_a_record_with_no_file_beside_it_is_not_verified(
+        self, granted, a_real_trash
+    ):
         """**The other half, and the witness the set said was missing.**
 
         A `.trashinfo` with nothing under `files/` is what a half-finished copy
@@ -408,13 +441,17 @@ class TestThePostConditionCannotBeSatisfiedByARefusal:
         record alone would call that a successful delete.
         """
         target = _in_trashbox(a_real_trash, "record-only.txt")
-        (a_real_trash / "info" / "record-only.txt.trashinfo").write_text("[Trash Info]\n")
+        (a_real_trash / "info" / "record-only.txt.trashinfo").write_text(
+            "[Trash Info]\n"
+        )
 
         checked = _verdict({"path": str(target)})
         assert checked.verdict.value != "verified", checked.evidence
         assert "do not agree" in checked.evidence, checked.evidence
 
-    def test_a_file_in_the_trash_with_no_record_is_not_verified(self, granted, a_real_trash):
+    def test_a_file_in_the_trash_with_no_record_is_not_verified(
+        self, granted, a_real_trash
+    ):
         """**The mirror of the two above, and the last survivor the set found.**
 
         A file sitting in `Trash/files/` with no `.trashinfo` beside it is what a
@@ -434,7 +471,9 @@ class TestThePostConditionCannotBeSatisfiedByARefusal:
         assert checked.verdict.value != "verified", checked.evidence
         assert "restore record" in checked.evidence, checked.evidence
 
-    def test_files_trash_checks_the_path_really_left(self, granted, a_real_trash, monkeypatch):
+    def test_files_trash_checks_the_path_really_left(
+        self, granted, a_real_trash, monkeypatch
+    ):
         """**`files.trash`'s own last guard, which nothing was exercising.**
 
         A `gio` that exits 0 and leaves the file where it was is a silent failure
@@ -454,11 +493,17 @@ class TestThePostConditionCannotBeSatisfiedByARefusal:
         monkeypatch.setattr(sp, "run", lambda *a, **k: _LiesAboutSuccess())
         moved, why = files.trash(target)
 
-        assert not moved, "a trash that reported success while leaving the file must not be believed"
+        assert not moved, (
+            "a trash that reported success while leaving the file must not be believed"
+        )
         assert "still there" in why, why
-        assert target.is_file(), "and nothing may have removed it to make the story true"
+        assert target.is_file(), (
+            "and nothing may have removed it to make the story true"
+        )
 
-    def test_the_evidence_says_where_it_went_rather_than_only_that_it_is_gone(self, granted, a_real_trash):
+    def test_the_evidence_says_where_it_went_rather_than_only_that_it_is_gone(
+        self, granted, a_real_trash
+    ):
         target = _in_trashbox(a_real_trash, "gone.txt")
         target.write_text("x")
         delete_file._run({"path": str(target)})
@@ -495,13 +540,17 @@ class TestTheWholeCallSurface:
         schemas, _ = discover_skills()
         names = [entry["function"]["name"] for entry in schemas]
         assert "trash_file" not in names
-        for table, name in ((capabilities._GROUPS, "_GROUPS"),
-                             (capabilities.GATED, "GATED"),
-                             (tools._RESOURCE_ARGUMENT, "_RESOURCE_ARGUMENT"),
-                             (trigger_common._DESTRUCTIVE_ACTUATORS, "_DESTRUCTIVE_ACTUATORS")):
+        for table, name in (
+            (capabilities._GROUPS, "_GROUPS"),
+            (capabilities.GATED, "GATED"),
+            (tools._RESOURCE_ARGUMENT, "_RESOURCE_ARGUMENT"),
+            (trigger_common._DESTRUCTIVE_ACTUATORS, "_DESTRUCTIVE_ACTUATORS"),
+        ):
             assert "trash_file" not in table, f"{name} still lists the retired tool"
 
-    def test_end_to_end_through_the_dispatch_the_model_uses(self, granted, a_real_trash):
+    def test_end_to_end_through_the_dispatch_the_model_uses(
+        self, granted, a_real_trash
+    ):
         """**The one that closes the gap.** A skill that behaves correctly and is
         then overridden downstream is not fixed, and this repository already
         records `driver_dev`'s check being inherited by the three skills in a
@@ -521,13 +570,18 @@ class TestTheWholeCallSurface:
         out = execute_tool_outcome("delete_file", {"path": str(target)})
 
         assert out.ran, out.text
-        assert not target.exists(), f"the file is still there; the skill said: {out.text}"
+        assert not target.exists(), (
+            f"the file is still there; the skill said: {out.text}"
+        )
         assert (a_real_trash / "files" / "end-to-end.txt").read_text() == "payload\n", (
-            f"the trash holds the wrong bytes; the skill said: {out.text}")
+            f"the trash holds the wrong bytes; the skill said: {out.text}"
+        )
         assert (a_real_trash / "info" / "end-to-end.txt.trashinfo").is_file(), (
-            f"no restore record, so it cannot be restored; the skill said: {out.text}")
+            f"no restore record, so it cannot be restored; the skill said: {out.text}"
+        )
         assert out.verdict.value == "verified", (
-            f"verdict is {out.verdict.value}, not verified; the skill said: {out.text}")
+            f"verdict is {out.verdict.value}, not verified; the skill said: {out.text}"
+        )
 
 
 class TestTheOriginalCannotPassThis:
@@ -558,7 +612,7 @@ class TestTheOriginalCannotPassThis:
 
     #: The original `_run`, in the essentials: `unlink`/`rmtree`, no trash, and a
     #: refusal that leaves the filesystem exactly as a success does.
-    _ORIGINAL_RUN = '''def _run(arguments: dict) -> str:
+    _ORIGINAL_RUN = """def _run(arguments: dict) -> str:
     path = files.resolve(arguments.get("path") or "")
     if not path.exists():
         return f"{path} does not exist, so there is nothing to delete."
@@ -574,10 +628,10 @@ class TestTheOriginalCannotPassThis:
     return f"Deleted {path}. This is permanent."
 
 
-'''
+"""
 
     #: And the original post-condition, which a refusal satisfies exactly.
-    _ORIGINAL_POST_CONDITION = '''def _post_condition(arguments: dict):
+    _ORIGINAL_POST_CONDITION = """def _post_condition(arguments: dict):
     try:
         target = files.expand(arguments.get("path") or "")
     except files.PathProblem:
@@ -586,16 +640,27 @@ class TestTheOriginalCannotPassThis:
     return gone, f"{target} {'is gone' if gone else 'still exists'}"
 
 
-'''
+"""
 
     def _restore_the_original(self, tree):
-        module = tree / "usr" / "lib" / "shani-chronoa" / "shani_chronoa" / "skills" / "delete_file.py"
+        module = (
+            tree
+            / "usr"
+            / "lib"
+            / "shani-chronoa"
+            / "shani_chronoa"
+            / "skills"
+            / "delete_file.py"
+        )
         source = module.read_text()
-        head = source[:source.index("def _run(arguments: dict) -> str:")]
+        head = source[: source.index("def _run(arguments: dict) -> str:")]
         post_at = source.index("def _post_condition(arguments: dict):")
         declared_at = source.index("# Declared for `verification.verify`")
         module.write_text(
-            head + self._ORIGINAL_RUN + self._ORIGINAL_POST_CONDITION + source[declared_at:]
+            head
+            + self._ORIGINAL_RUN
+            + self._ORIGINAL_POST_CONDITION
+            + source[declared_at:]
         )
         return module
 
@@ -609,8 +674,12 @@ class TestTheOriginalCannotPassThis:
         # first version did - is 36 MB and the bulk of the wall time, for two
         # directories and a conftest.
         for part in ("usr", "tests"):
-            sh.copytree(_REPO / part, tree / part, symlinks=True,
-                        ignore=sh.ignore_patterns("__pycache__", "*.pyc"))
+            sh.copytree(
+                _REPO / part,
+                tree / part,
+                symlinks=True,
+                ignore=sh.ignore_patterns("__pycache__", "*.pyc"),
+            )
         for extra in ("pytest.ini", "pyproject.toml", "setup.cfg", "conftest.py"):
             if (_REPO / extra).exists():
                 sh.copy2(_REPO / extra, tree / extra)
@@ -622,14 +691,33 @@ class TestTheOriginalCannotPassThis:
         )
 
         run = sp.run(
-            [sys.executable, "-m", "pytest",
-             "tests/test_nothing_is_permanently_deleted.py", "-q", "--tb=no",
-             "-p", "no:randomly",
-             # **Do not recurse into this class.**
-             "--deselect",
-             "tests/test_nothing_is_permanently_deleted.py::TestTheOriginalCannotPassThis"],
-            cwd=tree, capture_output=True, text=True, timeout=600,
-            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "tests/test_nothing_is_permanently_deleted.py",
+                "-q",
+                "--tb=no",
+                "-p",
+                "no:randomly",
+                # **Do not recurse into this class.**
+                "--deselect",
+                "tests/test_nothing_is_permanently_deleted.py::TestTheOriginalCannotPassThis",
+            ],
+            cwd=tree,
+            capture_output=True,
+            text=True,
+            timeout=600,
+            # The copy has no sibling shani-chronoa-extras, so conftest's
+            # importorskip("shani_sysadmin...") in the autouse XDG fixture
+            # would skip all 22 tests and the control would read as a pass.
+            # Point it at the real checkout instead.
+            env={
+                **os.environ,
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "SHANI_SYSADMIN_ROOT": str(_REPO.parent / "shani-chronoa-extras"),
+            },
+        )
 
         assert run.returncode != 0, (
             "the suite PASSED against the original permanent delete, so it is not "
@@ -638,5 +726,7 @@ class TestTheOriginalCannotPassThis:
         # And it must fail for the *right* reason, or a crash would read as a
         # witness - which is how an unmeasurable mutation is reported as a caught
         # one.
-        assert "AssertionError" in run.stdout or "failed" in run.stdout, run.stdout[-2000:]
+        assert "AssertionError" in run.stdout or "failed" in run.stdout, run.stdout[
+            -2000:
+        ]
         print(run.stdout[-1500:])

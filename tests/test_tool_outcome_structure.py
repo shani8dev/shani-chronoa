@@ -157,16 +157,25 @@ class TestWhatIsStillNotStructural:
     """
 
     def test_a_consent_refusal_still_reads_as_ran(self):
+        """In-skill refusals: a non-destructive skill's own consent check."""
         from shani_chronoa.config import ChronoaConfig
 
         config = ChronoaConfig()
-        config.set("file-delete-enabled", "false")
-        try:
-            result = execute_tool_outcome("delete_file", {"path": "/tmp/nope"})
-            assert result.ran is True, (
-                "if this ever becomes False, consent refusals have gained a "
-                "structural signal and this note is out of date"
-            )
-            assert "not permitted" in result.text.lower() or "turned off" in result.text.lower()
-        finally:
-            config.set("file-delete-enabled", "true")
+        config.set("ir-remote-enabled", "false")
+        result = execute_tool_outcome("ir_remote", {"action": "devices"})
+        assert result.ran is True, (
+            "if this ever becomes False, consent refusals have gained a "
+            "structural signal and this note is out of date"
+        )
+        assert "turned off" in result.text.lower()
+
+    def test_a_destructive_refusal_is_already_structural(self):
+        """The half that did close: a destructive tool is asked about at
+        dispatch every time, so with nobody to ask it is refused there and
+        the outcome says ran=False - it never reached the skill."""
+        from shani_chronoa.config import ChronoaConfig
+
+        ChronoaConfig().set("file-delete-enabled", "true")
+        result = execute_tool_outcome("delete_file", {"path": "/tmp/nope"})
+        assert result.ran is False, result.text
+        assert "not permitted" in result.text.lower()

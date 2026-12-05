@@ -128,7 +128,8 @@ def feed(monkeypatch):
 
 
 def test_the_gate_shuts_before_any_fetch(monkeypatch):
-    """Off by default, and refusing must not still dial out.
+    """Shut, and refusing must not still dial out. (The web sense ships on,
+    so the test shuts it.)
 
     Driven through the real dispatch path, because the question is whether the
     registered skill refuses - not whether a helper does.
@@ -142,6 +143,8 @@ def test_the_gate_shuts_before_any_fetch(monkeypatch):
         )
 
     monkeypatch.setattr("shani_chronoa.netjson.get_bytes", exploding, raising=True)
+    from shani_chronoa.config import ChronoaConfig
+    ChronoaConfig().set("web-sense-enabled", "false")
     result = news_mod._run({})
     assert "not available" in result, result
     assert calls == []

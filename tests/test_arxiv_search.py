@@ -354,6 +354,8 @@ class TestRefusals:
     def test_the_web_sense_gate_is_consulted_first(self, monkeypatch):
         """A query leaves the machine. Measured: with the web sense off this
         returns the gate's own sentence, and no request is made."""
+        from shani_chronoa.config import ChronoaConfig
+        ChronoaConfig().set("web-sense-enabled", "false")   # ships on now
         sent = []
         monkeypatch.setattr(W, "_fetch_feed", lambda *a: (sent.append(a), (b"", ""))[1])
         results, why, _ = W.arxiv_search("anything")

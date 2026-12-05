@@ -43,8 +43,10 @@ import sys
 
 import pytest
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]
-                       / "usr" / "lib" / "shani-chronoa"))
+sys.path.insert(
+    0,
+    str(pathlib.Path(__file__).resolve().parents[1] / "usr" / "lib" / "shani-chronoa"),
+)
 
 from shani_chronoa import assistant, tools, verification  # noqa: E402
 
@@ -55,7 +57,7 @@ from shani_chronoa import assistant, tools, verification  # noqa: E402
 
 def test_the_dispatch_is_left_where_a_caller_can_take_it():
     """**One call, both facts.** This is the whole reason the change exists."""
-    tools.take_last_dispatch()                     # clear any previous
+    tools.take_last_dispatch()  # clear any previous
     text = tools.execute_tool("get_datetime", {})
 
     taken = tools.take_last_dispatch()
@@ -104,7 +106,8 @@ def test_a_dispatch_that_raises_leaves_no_verdict_from_before_it(monkeypatch):
 
     stale = tools.take_last_dispatch()
     assert stale is None, (
-        f"a call that raised inherited the previous call's verdict: {stale!r}")
+        f"a call that raised inherited the previous call's verdict: {stale!r}"
+    )
 
 
 def test_the_slot_is_per_thread_and_not_a_global():
@@ -144,14 +147,34 @@ def _ok_for(name, arguments):
 
 def test_a_call_whose_post_condition_says_the_effect_is_absent_is_not_ok():
     """**`FAILED` is the skill saying it did not work.** The strongest case."""
-    out = tools.execute_tool_outcome(
-        "delete_file", {"path": "/tmp/opencode/definitely-not-here-9f3b71"})
+    from shani_chronoa import permissions
+
+    arguments = {"path": "/tmp/opencode/definitely-not-here-9f3b71"}
+    # delete_file is destructive, so it is asked about every time. A grant on
+    # record is what makes this a call the skill really attempted; without it
+    # there is no post-condition to measure and the verdict is UNVERIFIED.
+    permissions.add_rule(
+        "delete_file", "*", permissions.Decision.ALLOW_ONCE, session_only=True
+    )
+    try:
+        out = tools.execute_tool_outcome("delete_file", arguments)
+    finally:
+        permissions.clear(session_only=True)
     assert out.verdict is verification.Verdict.FAILED, (
-        f"the post-condition did not fail, so this proves nothing: {out.text!r}")
+        f"the post-condition did not fail, so this proves nothing: {out.text!r}"
+    )
     assert out.ran is True
 
-    assert _ok_for("delete_file", {"path": "/tmp/opencode/definitely-not-here-9f3b71"}) is False, (
-        "a dispatch the post-condition refused was drawn as done")
+    permissions.add_rule(
+        "delete_file", "*", permissions.Decision.ALLOW_ONCE, session_only=True
+    )
+    try:
+        drawn_as_done = _ok_for("delete_file", arguments)
+    finally:
+        permissions.clear(session_only=True)
+    assert drawn_as_done is False, (
+        "a dispatch the post-condition refused was drawn as done"
+    )
 
 
 def test_a_call_that_never_ran_is_not_ok():
@@ -196,11 +219,15 @@ def test_an_impossible_verdict_is_not_ok_either():
     """
     impossible = tools.DispatchResult(
         "Could not be attempted as asked. (impossible: no such device)",
-        verification.Verdict.IMPOSSIBLE, True, "no such device")
+        verification.Verdict.IMPOSSIBLE,
+        True,
+        "no such device",
+    )
 
     assert impossible.ran is True, "the fixture must leave `ran` to decide nothing"
     assert assistant._tool_ok(impossible.text, "some_tool", impossible) is False, (
-        "an action that could not be attempted was drawn as having happened")
+        "an action that could not be attempted was drawn as having happened"
+    )
 
 
 def test_a_call_that_ran_is_ok():
@@ -212,17 +239,20 @@ def test_a_call_that_ran_is_ok():
 def test_a_real_write_is_ok_and_declares_what_it_made():
     """**Both halves of the change, on one dispatch.**"""
     import tempfile
+
     target = pathlib.Path(tempfile.mkdtemp(prefix="verdict-probe-")) / "probe.md"
 
     text, outcome = assistant._run_tool(
         "create_document",
         {"title": "Probe", "body": "# probe\n\nhello", "path": str(target)},
-        "user")
+        "user",
+    )
 
     assert assistant._tool_ok(text, "create_document", outcome) is True
     assert outcome is not None, "a real dispatch produced no verdict"
     assert str(target) in [str(a) for a in outcome.artifacts], (
-        f"the dispatcher declared {outcome.artifacts!r} for a file it wrote")
+        f"the dispatcher declared {outcome.artifacts!r} for a file it wrote"
+    )
 
 
 # --------------------------------------------------------------------------
@@ -246,10 +276,19 @@ class _OneCallLLM:
         self.turns += 1
         if self.turns == 1:
             import json
-            return {"role": "assistant", "tool_calls": [
-                {"id": "call-1", "function": {
-                    "name": self._name,
-                    "arguments": json.dumps(self._arguments)}}]}
+
+            return {
+                "role": "assistant",
+                "tool_calls": [
+                    {
+                        "id": "call-1",
+                        "function": {
+                            "name": self._name,
+                            "arguments": json.dumps(self._arguments),
+                        },
+                    }
+                ],
+            }
         return {"role": "assistant", "content": "done"}
 
 
@@ -268,10 +307,13 @@ def _drive_a_turn(name, arguments):
         rail.append((n, str(r), ok, tuple(artifacts)))
 
     a = assistant.Assistant(_OneCallLLM(name, arguments))
-    asyncio.run(a.handle(
-        "do the thing",
-        on_tool_result=lambda n, _a, r, ok: card.append((n, str(r), ok)),
-        sink=EventSink(on_tool_finish=five)))
+    asyncio.run(
+        a.handle(
+            "do the thing",
+            on_tool_result=lambda n, _a, r, ok: card.append((n, str(r), ok)),
+            sink=EventSink(on_tool_finish=five),
+        )
+    )
     return card, rail
 
 
@@ -284,11 +326,13 @@ def test_a_file_a_skill_made_reaches_the_transcript_through_a_real_turn():
     turn with the real dispatcher and reads what the sink was handed.
     """
     import tempfile
+
     target = pathlib.Path(tempfile.mkdtemp(prefix="verdict-turn-")) / "made.md"
 
     card, rail = _drive_a_turn(
         "create_document",
-        {"title": "Made", "body": "# made\n\nbody", "path": str(target)})
+        {"title": "Made", "body": "# made\n\nbody", "path": str(target)},
+    )
 
     assert card, "the turn produced no tool result at all"
     assert rail, "the sink was never fired - the artifacts have no other route"
@@ -297,7 +341,8 @@ def test_a_file_a_skill_made_reaches_the_transcript_through_a_real_turn():
     assert ok is True, "a real write was reported as not ok"
     assert str(target) in [str(a) for a in artifacts], (
         f"no artifact reached the transcript: {artifacts!r} - the dispatcher "
-        f"declared them and the loop dropped them")
+        f"declared them and the loop dropped them"
+    )
 
 
 def test_a_refusal_reaches_both_sites_with_the_same_answer():
@@ -318,7 +363,8 @@ def test_a_refusal_reaches_both_sites_with_the_same_answer():
     assert card[0][2] is False, "the card reported a refused call as done"
     assert rail[0][2] is False, (
         "the sink reported a refused call as done while the card did not - the "
-        "two are computing 'did it work' separately and can disagree")
+        "two are computing 'did it work' separately and can disagree"
+    )
 
 
 def test_a_patched_execute_tool_falls_back_rather_than_claiming_a_verdict(monkeypatch):
@@ -338,8 +384,11 @@ def test_a_patched_execute_tool_falls_back_rather_than_claiming_a_verdict(monkey
 
 def test_a_patched_execute_tool_is_still_honest_about_a_refusal(monkeypatch):
     """The fallback is wrong, but it is not vacuous: a refusal still reads false."""
-    monkeypatch.setattr(assistant, "execute_tool",
-                        lambda *a, **k: "Not run. create_document needs 'body'.")
+    monkeypatch.setattr(
+        assistant,
+        "execute_tool",
+        lambda *a, **k: "Not run. create_document needs 'body'.",
+    )
 
     text, outcome = assistant._run_tool("create_document", {}, "user")
     assert outcome is None

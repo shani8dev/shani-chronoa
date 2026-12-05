@@ -39,10 +39,7 @@ def _fake_tesseract(tmp_path, monkeypatch, body=None):
         body = 'cat "{}"'.format(known_tsv)
     script = bindir / "tesseract"
     script.write_text(
-        "#!/bin/sh\n"
-        + 'printf \'%s\\n\' "$@" > "{}"\n'.format(argv_log)
-        + body
-        + "\n"
+        "#!/bin/sh\n" + 'printf \'%s\\n\' "$@" > "{}"\n'.format(argv_log) + body + "\n"
     )
     script.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bindir}:/usr/bin:/bin")
@@ -77,7 +74,9 @@ def _argv(argv_log):
     return argv_log.read_text().splitlines()
 
 
-def test_argv_is_built_for_the_image_and_resolved_tessdata(tmp_path, monkeypatch, ocr_enabled):
+def test_argv_is_built_for_the_image_and_resolved_tessdata(
+    tmp_path, monkeypatch, ocr_enabled
+):
     """Given consent and an installed tesseract, the argv is the ported one."""
     from shani_chronoa.senses import ocr as ocr_mod
 
@@ -115,7 +114,11 @@ def test_words_below_the_confidence_floor_are_dropped_and_lines_are_kept(
     # 'noisy' (conf 4.0) and 'garbled' (non-numeric conf) are filtered;
     # the level-4 container row is not a word.
     assert result.content.endswith("Hello world\nsecond")
-    assert [box["text"] for box in result.metadata["boxes"]] == ["Hello", "world", "second"]
+    assert [box["text"] for box in result.metadata["boxes"]] == [
+        "Hello",
+        "world",
+        "second",
+    ]
     assert result.metadata["word_count"] == 3
     assert result.metadata["boxes"][0] == {
         "text": "Hello",
@@ -143,7 +146,9 @@ def test_percept_carries_the_file_as_its_source_and_private_sensitivity(
     assert result.ttl_seconds == 120.0 and not result.is_expired()
 
 
-def test_uninstalled_languages_fall_back_to_an_installed_one(tmp_path, monkeypatch, ocr_enabled):
+def test_uninstalled_languages_fall_back_to_an_installed_one(
+    tmp_path, monkeypatch, ocr_enabled
+):
     from shani_chronoa.senses import ocr as ocr_mod
 
     argv_log = _fake_tesseract(tmp_path, monkeypatch)
@@ -156,7 +161,9 @@ def test_uninstalled_languages_fall_back_to_an_installed_one(tmp_path, monkeypat
     assert result.metadata["languages"] == ["deu"]
 
 
-def test_a_language_string_cannot_become_a_shell_option(tmp_path, monkeypatch, ocr_enabled):
+def test_a_language_string_cannot_become_a_shell_option(
+    tmp_path, monkeypatch, ocr_enabled
+):
     """A requested code is filtered against `[A-Za-z0-9_]+` before it is used."""
     from shani_chronoa.senses import ocr as ocr_mod
 
@@ -171,7 +178,9 @@ def test_a_language_string_cannot_become_a_shell_option(tmp_path, monkeypatch, o
     assert "rm" not in " ".join(argv)
 
 
-def test_missing_tesseract_is_refused_rather_than_raised(tmp_path, monkeypatch, ocr_enabled):
+def test_missing_tesseract_is_refused_rather_than_raised(
+    tmp_path, monkeypatch, ocr_enabled
+):
     from shani_chronoa.senses import ocr as ocr_mod
 
     monkeypatch.setenv("PATH", "/nonexistent")
@@ -211,7 +220,9 @@ def test_a_nonzero_exit_is_reported_with_tesseracts_own_message(
 ):
     from shani_chronoa.senses import ocr as ocr_mod
 
-    _fake_tesseract(tmp_path, monkeypatch, body='echo "Error in pixRead: empty image" >&2\nexit 2')
+    _fake_tesseract(
+        tmp_path, monkeypatch, body='echo "Error in pixRead: empty image" >&2\nexit 2'
+    )
     _tessdata(tmp_path, monkeypatch, "eng")
 
     result = ocr_mod.run({"path": str(_image(tmp_path))})
@@ -220,7 +231,9 @@ def test_a_nonzero_exit_is_reported_with_tesseracts_own_message(
     assert "Error in pixRead" in result
 
 
-def test_a_hanging_tesseract_is_stopped_at_the_timeout(tmp_path, monkeypatch, ocr_enabled):
+def test_a_hanging_tesseract_is_stopped_at_the_timeout(
+    tmp_path, monkeypatch, ocr_enabled
+):
     from shani_chronoa.senses import ocr as ocr_mod
 
     _fake_tesseract(tmp_path, monkeypatch, body="sleep 30")
@@ -232,10 +245,13 @@ def test_a_hanging_tesseract_is_stopped_at_the_timeout(tmp_path, monkeypatch, oc
         ocr_mod.run_tesseract(request, ocr_mod.resolve_tesseract())
 
 
-def test_consent_is_required_before_anything_runs(tmp_path, monkeypatch, chronoa_config):
-    """The gsetting defaults to false, so an out-of-the-box install refuses."""
+def test_consent_is_required_before_anything_runs(
+    tmp_path, monkeypatch, chronoa_config
+):
+    """Shut, so an install that has not chosen it refuses. (It ships on now.)"""
     from shani_chronoa.senses import ocr as ocr_mod
 
+    chronoa_config.set("ocr-sense-enabled", "false")
     assert chronoa_config.get_bool("ocr-sense-enabled", False) is False
     argv_log = _fake_tesseract(tmp_path, monkeypatch)
     _tessdata(tmp_path, monkeypatch, "eng")
@@ -251,8 +267,9 @@ def test_consent_is_required_before_anything_runs(tmp_path, monkeypatch, chronoa
     # Same fix as `test_web_search.py` and `test_skills.py`.
     from shani_chronoa.capabilities import gate_label
 
-    assert ("ocr-sense-enabled" in result
-            or gate_label("ocr-sense-enabled") in result), result
+    assert "ocr-sense-enabled" in result or gate_label("ocr-sense-enabled") in result, (
+        result
+    )
     assert not argv_log.exists()  # the binary was never invoked
 
 
