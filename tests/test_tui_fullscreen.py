@@ -122,7 +122,7 @@ class Terminal:
             slave, termios_mod.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0)
         )
         self.proc = subprocess.Popen(
-            [sys.executable, LAUNCHER],
+            [sys.executable, LAUNCHER, "--fullscreen"],
             stdin=slave,
             stdout=slave,
             stderr=slave,

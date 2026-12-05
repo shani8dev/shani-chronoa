@@ -46,7 +46,7 @@ class Terminal:
         self.master, slave = pty.openpty()
         self.resize(width, height, slave)
         self.proc = subprocess.Popen(
-            [sys.executable, LAUNCHER],
+            [sys.executable, LAUNCHER, "--fullscreen"],
             stdin=slave,
             stdout=slave,
             stderr=slave,
