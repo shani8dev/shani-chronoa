@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import subprocess
 import time
-from typing import Callable, Optional
 
 from gi.repository import Gio, GLib
 
@@ -61,7 +60,6 @@ class AgentClient:
         self._connection = connection
         self._subscription = None
         self._events: list[dict] = []
-        self._listener: Optional[Callable[[dict], None]] = None
 
     @property
     def connection(self):
@@ -82,10 +80,6 @@ class AgentClient:
             )
         return self._connection
 
-    def set_listener(self, listener: Optional[Callable[[dict], None]]) -> None:
-        """Called for each event as it arrives, before `drain()` sees it."""
-        self._listener = listener
-
     def _on_signal(self, connection, sender, path, interface, signal, params) -> None:
         try:
             event = json.loads(params.unpack()[0])
@@ -94,8 +88,6 @@ class AgentClient:
         if not isinstance(event, dict):
             return
         self._events.append(event)
-        if self._listener is not None:
-            self._listener(event)
 
     def available(self) -> bool:
         """True when an Agent already owns the bus name."""

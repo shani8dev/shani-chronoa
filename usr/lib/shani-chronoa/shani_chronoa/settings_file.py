@@ -342,10 +342,3 @@ def _ensure_monitor() -> None:
         _monitor = monitor
     except Exception as exc:  # noqa: BLE001 - no monitor means no live reload
         logger.debug("no settings file monitor: %s", exc)
-
-
-def unwatch_all() -> None:
-    global _monitor, _watched
-    _monitor_callbacks.clear()
-    _monitor = None
-    _watched = False

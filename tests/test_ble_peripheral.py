@@ -37,7 +37,9 @@ def test_the_skill_presses_nothing_while_its_switch_is_off(monkeypatch):
             return False
     monkeypatch.setattr(skill, "ChronoaConfig", Off)
     monkeypatch.setattr(bp, "ask", lambda *a, **k: pytest.fail("the remote was asked with the switch off"))
-    assert "phone-remote-enabled" in skill._run({"action": "press", "key": "shutter"})
+    from shani_chronoa.capabilities import gate_label
+    out = skill._run({"action": "press", "key": "shutter"})
+    assert gate_label("phone-remote-enabled") in out and "phone-remote-enabled" not in out
 
 
 def test_the_skill_with_its_switch_on_asks_shani_links_client(monkeypatch):

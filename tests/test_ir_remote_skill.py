@@ -104,4 +104,5 @@ class TestDevices:
                 return False
         allowed, why = I._consent(_Config())
         assert allowed is False
-        assert "ir-remote-enabled" in why
+        from shani_chronoa.capabilities import gate_label
+        assert gate_label("ir-remote-enabled") in why and "ir-remote-enabled" not in why

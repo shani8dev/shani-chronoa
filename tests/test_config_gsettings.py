@@ -62,12 +62,11 @@ class TestStringQuoting:
         # Then: it must be the empty string (no override -> hardware auto-selection)
         assert model == ""
 
-    def test_whisper_model_default_is_empty_string(self, chronoa_config):
-        # Given: a fresh config with no overrides (schema default whisper-model='')
-        # When: the whisper-model property is read
-        whisper_model = chronoa_config.whisper_model
-        # Then: it must be the empty string (no override -> hardware auto-selection)
-        assert whisper_model == ""
+    def test_whisper_model_default_is_the_shipped_base(self, chronoa_config):
+        # The image ships Whisper base, so a fresh install listens with nothing
+        # downloaded; an empty default let the hardware profile pick a larger
+        # model the image does not ship (18376cc).
+        assert chronoa_config.whisper_model == "base"
 
     def test_ollama_host_default_is_unquoted(self, chronoa_config):
         # Given: a fresh config (schema default ollama-host='http://localhost:11434')
@@ -174,9 +173,10 @@ class TestHardwareProfileOverride:
             model = mock_llm_cls.call_args.kwargs["model"]
             context = mock_llm_cls.call_args.kwargs["context_window"]
             whisper = mock_stt_cls.call_args.kwargs["model"]
-        # Then: the high-tier model, whisper model, and context window are used
+        # Then: the high-tier model and context window are used; the whisper
+        # setting "base" (the shipped model) wins over the profile's larger pick
         assert model == "qwen3:4b"
-        assert whisper == "medium"
+        assert whisper == "base"
         assert context == 8192
 
     def test_init_components_applies_persisted_low_profile(self, stubbed_app, monkeypatch):

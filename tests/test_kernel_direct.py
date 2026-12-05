@@ -41,7 +41,9 @@ def test_switching_is_gated_and_verified(rf, tmp_path, monkeypatch):
         def get_bool(self, k, d=False):
             return False
     monkeypatch.setattr(air, "ChronoaConfig", Off)
-    assert "radio-control-enabled" in air._run({"action": "on"})
+    from shani_chronoa.capabilities import gate_label
+    out = air._run({"action": "on"})
+    assert gate_label("radio-control-enabled") in out and "radio-control-enabled" not in out
 
     class On:
         def get_bool(self, k, d=False):
