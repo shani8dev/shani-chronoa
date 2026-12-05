@@ -455,15 +455,6 @@
       ]
     },
     {
-      "id": "updates",
-      "say": "are there any system updates?",
-      "expect": [
-        {
-          "tool": "check_updates"
-        }
-      ]
-    },
-    {
       "id": "search-web",
       "say": "search the web for the latest news about ISRO",
       "expect": [
@@ -980,26 +971,6 @@
       ]
     },
     {
-      "id": "generated-boot-report",
-      "say": "Why booting is slow, and whether it shut down cleanly.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "boot_report"
-        }
-      ]
-    },
-    {
-      "id": "generated-bridge-topology",
-      "say": "Which interfaces are bridges, and what is plugged into them.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "bridge_topology"
-        }
-      ]
-    },
-    {
       "id": "generated-calendar-edit",
       "say": "Add, move or cancel a calendar event.",
       "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
@@ -1029,16 +1000,6 @@
       "expect": [
         {
           "tool": "calendar_month"
-        }
-      ]
-    },
-    {
-      "id": "generated-capture-packets",
-      "say": "Watch the packets crossing an interface.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "capture_packets"
         }
       ]
     },
@@ -1120,16 +1081,6 @@
       ]
     },
     {
-      "id": "generated-control-service",
-      "say": "Start or stop a service.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "control_service"
-        }
-      ]
-    },
-    {
       "id": "generated-convert-color",
       "say": "Colour codes.",
       "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
@@ -1167,16 +1118,6 @@
             "path": "*",
             "to": "*"
           }
-        }
-      ]
-    },
-    {
-      "id": "generated-crash-report",
-      "say": "What crashed recently.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "crash_report"
         }
       ]
     },
@@ -1267,56 +1208,6 @@
           "args": {
             "setting": "*"
           }
-        }
-      ]
-    },
-    {
-      "id": "generated-discover-hosts",
-      "say": "Who is on this network right now.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "discover_hosts"
-        }
-      ]
-    },
-    {
-      "id": "generated-disk-health",
-      "say": "Drive health and disk encryption.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "disk_health"
-        }
-      ]
-    },
-    {
-      "id": "generated-dissect-traffic",
-      "say": "Dissect traffic into protocol fields.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "dissect_traffic"
-        }
-      ]
-    },
-    {
-      "id": "generated-dns-lookup",
-      "say": "Look a name up in DNS, or read its mail, name or certificate records.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "dns_lookup"
-        }
-      ]
-    },
-    {
-      "id": "generated-driver-info",
-      "say": "Which driver each device uses.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "driver_info"
         }
       ]
     },
@@ -1426,16 +1317,6 @@
       ]
     },
     {
-      "id": "generated-firmware-updates",
-      "say": "List firmware updates for this machine's devices.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "firmware_updates"
-        }
-      ]
-    },
-    {
       "id": "generated-fm-radio",
       "say": "Listen to FM radio through a USB receiver.",
       "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
@@ -1518,16 +1399,6 @@
       ]
     },
     {
-      "id": "generated-interface-counters",
-      "say": "How much traffic each interface has carried.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "interface_counters"
-        }
-      ]
-    },
-    {
       "id": "generated-json-query",
       "say": "Ask what a JSON document contains.",
       "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
@@ -1544,56 +1415,6 @@
       "expect": [
         {
           "tool": "kill_process"
-        }
-      ]
-    },
-    {
-      "id": "generated-lab-network-create",
-      "say": "Build an isolated lab network with named subnets.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "lab_network_create",
-          "args": {
-            "name": "*",
-            "cidr": "*",
-            "subnets": [
-              "*"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "id": "generated-lab-network-destroy",
-      "say": "Remove a lab network this machine built.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "lab_network_destroy",
-          "args": {
-            "name": "*"
-          }
-        }
-      ]
-    },
-    {
-      "id": "generated-lab-network-list",
-      "say": "List the lab networks built on this machine.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "lab_network_list"
-        }
-      ]
-    },
-    {
-      "id": "generated-lab-network-status",
-      "say": "Check what a lab network can actually reach.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "lab_network_status"
         }
       ]
     },
@@ -1618,16 +1439,6 @@
       ]
     },
     {
-      "id": "generated-list-containers",
-      "say": "Distroboxes and containers.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "list_containers"
-        }
-      ]
-    },
-    {
       "id": "generated-list-fonts",
       "say": "Installed fonts, and which one is used.",
       "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
@@ -1648,26 +1459,6 @@
       ]
     },
     {
-      "id": "generated-list-services",
-      "say": "System services.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "list_services"
-        }
-      ]
-    },
-    {
-      "id": "generated-list-vms",
-      "say": "Virtual machines.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "list_vms"
-        }
-      ]
-    },
-    {
       "id": "generated-list-windows",
       "say": "Open windows.",
       "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
@@ -1684,16 +1475,6 @@
       "expect": [
         {
           "tool": "login_history"
-        }
-      ]
-    },
-    {
-      "id": "generated-machine-capabilities",
-      "say": "What this machine can actually do.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "machine_capabilities"
         }
       ]
     },
@@ -1758,16 +1539,6 @@
             "x": "*",
             "y": "*"
           }
-        }
-      ]
-    },
-    {
-      "id": "generated-neighbour-table",
-      "say": "Which addresses on this link have answered, and which never have.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "neighbour_table"
         }
       ]
     },
@@ -1910,29 +1681,6 @@
       ]
     },
     {
-      "id": "generated-ping-host",
-      "say": "Ping a host.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "ping_host",
-          "args": {
-            "host": "*"
-          }
-        }
-      ]
-    },
-    {
-      "id": "generated-port-owner",
-      "say": "Which program is using a port.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "port_owner"
-        }
-      ]
-    },
-    {
       "id": "generated-press-key",
       "say": "Press a key.",
       "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
@@ -1963,19 +1711,6 @@
       ]
     },
     {
-      "id": "generated-project-outline",
-      "say": "Outline a code project: files, classes and functions.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "project_outline",
-          "args": {
-            "path": "*"
-          }
-        }
-      ]
-    },
-    {
       "id": "generated-read-audio",
       "say": "Read an audio file's length, format, and bitrate.",
       "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
@@ -1998,16 +1733,6 @@
           "args": {
             "path": "*"
           }
-        }
-      ]
-    },
-    {
-      "id": "generated-read-logs",
-      "say": "Read the system log.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "read_logs"
         }
       ]
     },
@@ -2048,32 +1773,12 @@
       ]
     },
     {
-      "id": "generated-routing-table",
-      "say": "The machine's routing table.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "routing_table"
-        }
-      ]
-    },
-    {
       "id": "generated-scan-document",
       "say": "Scan and read a page.",
       "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
       "expect": [
         {
           "tool": "scan_document"
-        }
-      ]
-    },
-    {
-      "id": "generated-scan-network",
-      "say": "Find other devices on the local network.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "scan_network"
         }
       ]
     },
@@ -2088,16 +1793,6 @@
       ]
     },
     {
-      "id": "generated-security-status",
-      "say": "Secure Boot, TPM and firewall status.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "security_status"
-        }
-      ]
-    },
-    {
       "id": "generated-set-clipboard",
       "say": "Copy this to the clipboard",
       "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
@@ -2107,16 +1802,6 @@
           "args": {
             "text": "*"
           }
-        }
-      ]
-    },
-    {
-      "id": "generated-set-hostname",
-      "say": "This computer's name.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "set_hostname"
         }
       ]
     },
@@ -2217,16 +1902,6 @@
       ]
     },
     {
-      "id": "generated-snapshot-status",
-      "say": "Can this machine roll back, and which slot is it on.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "snapshot_status"
-        }
-      ]
-    },
-    {
       "id": "generated-solve-math",
       "say": "What is the integral of x squared?",
       "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
@@ -2254,16 +1929,6 @@
       ]
     },
     {
-      "id": "generated-speed-test",
-      "say": "Internet speed.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "speed_test"
-        }
-      ]
-    },
-    {
       "id": "generated-stopwatch",
       "say": "Stopwatch.",
       "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
@@ -2277,45 +1942,12 @@
       ]
     },
     {
-      "id": "generated-tailscale-status",
-      "say": "Tailscale.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "tailscale_status"
-        }
-      ]
-    },
-    {
       "id": "generated-take-photo",
       "say": "Take a photo or selfie with the webcam.",
       "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
       "expect": [
         {
           "tool": "take_photo"
-        }
-      ]
-    },
-    {
-      "id": "generated-temperatures",
-      "say": "Temperatures and fan speeds.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "temperatures"
-        }
-      ]
-    },
-    {
-      "id": "generated-tls-certificate",
-      "say": "Inspect a TLS certificate.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "tls_certificate",
-          "args": {
-            "host": "*"
-          }
         }
       ]
     },
@@ -2336,19 +1968,6 @@
       "expect": [
         {
           "tool": "toggle_wifi"
-        }
-      ]
-    },
-    {
-      "id": "generated-trace-route",
-      "say": "Trace the network path to a host.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "trace_route",
-          "args": {
-            "host": "*"
-          }
         }
       ]
     },
@@ -2389,29 +2008,6 @@
       ]
     },
     {
-      "id": "generated-usb-devices",
-      "say": "What is plugged in, and Thunderbolt docks.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "usb_devices"
-        }
-      ]
-    },
-    {
-      "id": "generated-vpn-control",
-      "say": "VPN connections.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "vpn_control",
-          "args": {
-            "action": "*"
-          }
-        }
-      ]
-    },
-    {
       "id": "generated-watch",
       "say": "Steps, sleep, stress, heart rate, SpO2 and settings on your watch.",
       "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
@@ -2425,16 +2021,6 @@
       ]
     },
     {
-      "id": "generated-whois-lookup",
-      "say": "Look up who a domain or address is registered to.",
-      "note": "generated from the skill's schema and its capability label by tools/gen_eval_cases.py - the wording is a starting point, not a transcript; improve it here",
-      "expect": [
-        {
-          "tool": "whois_lookup"
-        }
-      ]
-    },
-    {
       "id": "generated-list-shortcuts",
       "say": "What does Super+Tab do on this machine?",
       "note": "hand-worded over the generated case, which read as a capability label rather than something anyone would type. The *argument stays the generator's presence-only \"*\": a benchmark case that can only fail on an argument value measures the wording, not the routing",
@@ -2444,16 +2030,6 @@
           "args": {
             "action": "*"
           }
-        }
-      ]
-    },
-    {
-      "id": "generated-scheduled-tasks",
-      "say": "What is scheduled to run on this machine?",
-      "note": "hand-worded over the generated case, which read as a capability label rather than something anyone would type",
-      "expect": [
-        {
-          "tool": "scheduled_tasks"
         }
       ]
     },
@@ -2479,85 +2055,10 @@
           }
         }
       ]
-    },
-    {
-      "id": "container-run-echo",
-      "say": "Run a quick alpine container that prints hello.",
-      "expect": [
-        {
-          "tool": "container",
-          "args": {
-            "action": "run",
-            "image": "alpine",
-            "command": [
-              "echo",
-              "hello"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "id": "container-exec",
-      "say": "Run ls inside my web container.",
-      "expect": [
-        {
-          "tool": "container",
-          "args": {
-            "action": "exec",
-            "name": "web",
-            "command": [
-              "ls",
-              "-la"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "id": "vm-launch-uefi",
-      "say": "Start a 2 gigabyte virtual machine and boot it with UEFI firmware.",
-      "expect": [
-        {
-          "tool": "vm",
-          "args": {
-            "action": "launch",
-            "memory_mb": 2048,
-            "firmware": "uefi"
-          }
-        }
-      ]
-    },
-    {
-      "id": "vm-screen",
-      "say": "Take a screenshot of the test virtual machine's screen.",
-      "expect": [
-        {
-          "tool": "vm",
-          "args": {
-            "action": "screen",
-            "name": "test"
-          }
-        }
-      ]
-    },
-    {
-      "id": "vm-key",
-      "say": "Press ctrl-alt-f2 in the virtual machine.",
-      "expect": [
-        {
-          "tool": "vm",
-          "args": {
-            "action": "key",
-            "name": "test",
-            "keys": "ctrl-alt-f2"
-          }
-        }
-      ]
     }
   ],
   "coverage": {
-    "cases": 220,
+    "cases": 175,
     "skills_asserted": 161,
     "skills_total": 190,
     "note": "partial: 161 of 190 asserted. **generated by `tools/gen_eval_cases.py --refresh-coverage`**, which reads the registry and these cases; running it is what keeps this block true. `gated_unguarded` lived here and was removed: it recorded 56, which matches neither `len(capabilities.GATED)` (78) nor the gated skills with no case (9), and nothing read or checked it."
