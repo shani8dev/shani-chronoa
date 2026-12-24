@@ -48,6 +48,7 @@ as a complete one.
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from queue import Empty, Queue
 
@@ -137,6 +138,34 @@ def _bounded(work, *args):
     return result
 
 
+def _bus_reachable() -> None:
+    """Raise `_Unavailable` unless there is an accessibility bus to connect to.
+
+    libatspi does not fail when it cannot connect: it calls g_error ("AT-SPI:
+    Couldn't connect to accessibility bus") and the whole process aborts - the
+    assistant, not just this sense. Measured 2026-12-24: on a CI runner with no
+    session bus, Python died with "Fatal Python error: Aborted" in
+    Atspi.get_desktop. So ask for the bus's address first, through a D-Bus
+    call that can fail as an exception.
+    """
+    if os.environ.get("AT_SPI_BUS_ADDRESS"):
+        return
+    try:
+        from gi.repository import Gio, GLib
+
+        session = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        reply = session.call_sync(
+            "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress",
+            None, GLib.VariantType.new("(s)"), Gio.DBusCallFlags.NONE,
+            int(_TIMEOUT_SECONDS * 1000), None)
+    except Exception as exc:  # noqa: BLE001 - every failure means "no bus"
+        raise _Unavailable(
+            f"there is no accessibility bus to ask ({exc}); is at-spi-bus-launcher running?"
+        ) from exc
+    if not reply.unpack()[0]:
+        raise _Unavailable("the session bus gave no accessibility bus address")
+
+
 def _desktop():
     """The AT-SPI desktop, or raise `_Unavailable` explaining why not."""
     try:
@@ -150,6 +179,7 @@ def _desktop():
             f"desktop cannot be queried this way"
         ) from exc
 
+    _bus_reachable()
     try:
         desktop = Atspi.get_desktop(0)
     except Exception as exc:  # noqa: BLE001 - any failure here is "cannot look"
