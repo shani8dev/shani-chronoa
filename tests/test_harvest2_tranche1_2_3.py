@@ -118,7 +118,7 @@ def test_the_window_receives_turn_events_through_the_sink():
     this repo keeps meeting.
     """
     source = (Path(__file__).resolve().parents[1] / "usr" / "lib" /
-              "shani-chronoa" / "shani_chronoa" / "app" /
+              "shani-chronoa" / "shani_chronoa" / "ui_gtk" / "app" /
               "conversation.py").read_text(encoding="utf-8")
     assert "sink=self.event_sink()" in source, (
         "the turn is not handed an event sink, so tool cards would stop "

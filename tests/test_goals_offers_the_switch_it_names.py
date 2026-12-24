@@ -151,7 +151,7 @@ def test_the_key_is_written_by_the_page_the_route_opens():
     import pathlib
 
     root = (pathlib.Path(__file__).resolve().parents[1] / "usr/lib/shani-chronoa"
-            / "shani_chronoa" / "settings_window")
+            / "shani_chronoa" / "ui_gtk" / "settings_window")
     writers = [p.name for p in root.glob("*.py")
                if goals.GOALS_KEY in p.read_text(encoding="utf-8",
                                                  errors="replace")]

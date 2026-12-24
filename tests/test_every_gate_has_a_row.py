@@ -36,7 +36,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-SETTINGS = ROOT / "usr/lib/shani-chronoa/shani_chronoa/settings_window"
+SETTINGS = ROOT / "usr/lib/shani-chronoa/shani_chronoa/ui_gtk/settings_window"
 sys.path.insert(0, str(ROOT / "usr" / "lib" / "shani-chronoa"))
 
 from shani_chronoa import capabilities  # noqa: E402

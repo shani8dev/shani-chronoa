@@ -181,6 +181,12 @@ SHORTCUT_SECTIONS = (
             "Dictate", "dictate", "<Ctrl><Shift>d",
             "Type with the keyboard, but talk instead of pressing keys.",
         ),
+        Shortcut(
+            "Dictate into another app", "dictate-into-app", "<Ctrl><Shift><Alt>d",
+            "Talk, and it is typed into the app you were in.",
+            "Press once to start listening and again to type what you said into "
+            "the app that had focus.",
+        ),
         Shortcut("Quit", "quit", "<Ctrl>Q", "Close Chronoa."),
     )),
     ShortcutSection("Conversation", (

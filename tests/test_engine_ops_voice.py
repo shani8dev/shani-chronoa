@@ -130,6 +130,10 @@ def test_stt_catalogue_is_read_lazily_from_the_setup_wizard(monkeypatch):
         ]
     )
     monkeypatch.setitem(sys.modules, "shani_chronoa.setup_wizard", fake)
+    # `from shani_chronoa import setup_wizard` reads the package attribute
+    # first, and once anything imported the real module that is what it finds
+    import shani_chronoa
+    monkeypatch.setattr(shani_chronoa, "setup_wizard", fake, raising=False)
 
     rows = voice._catalogue_rows()
 

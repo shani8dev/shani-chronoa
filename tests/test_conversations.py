@@ -96,7 +96,9 @@ def test_the_skill_end_to_end(root, tmp_path):
     assert "Saved" in conv._run({"action": "export", "path": str(out)})
     assert "**Chronoa:** Book at the passport seva site" in out.read_text()
     assert "already exists" in conv._run({"action": "export", "path": str(out)})
-    # delete is gated
+    # delete is gated (the switch ships on - still asking per action - so
+    # turn it off to see the gate hold)
+    ChronoaConfig().set("file-delete-enabled", "false")
     assert "Refusing" in conv._run({"action": "delete", "which": "passport"})
     assert a.exists()
     ChronoaConfig().set("file-delete-enabled", "true")

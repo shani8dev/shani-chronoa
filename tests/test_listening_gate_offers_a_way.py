@@ -141,7 +141,7 @@ def test_the_route_is_the_page_that_actually_writes_the_key():
     import pathlib
 
     root = pathlib.Path(__file__).resolve().parents[1] / "usr/lib/shani-chronoa" \
-        / "shani_chronoa" / "settings_window"
+        / "shani_chronoa" / "ui_gtk" / "settings_window"
     # **The settings key, not the sense name.** `settings_window/senses.py`
     # mentions `heard-sound` too, but only in a table that describes what the
     # sense is for; the row that actually flips it is

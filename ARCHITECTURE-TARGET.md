@@ -878,7 +878,7 @@ there is no left pinky, because nothing in here has one.
 | Regulation | Hypothalamus | setpoints: the conditions it should notice on its own. | part | - | `triggers/rules.py`, `approvals.py` | setpoints.py offers built-in off-by-default presets through manage_triggers; a preset still has to be armed by the user and never switches a consent key on
 | Regulation | Pituitary gland | the master gland: the setpoints the hypothalamus has none of. | part | - | `triggers/rules.py`, `approvals.py` | setpoints.py proposals are wired through manage_triggers; the per-context default posture that would set a policy once is still absent
 | Regulation | Circadian rhythm | rhythm: knowing what time it is and whether that matters now. | part | - | `senses/timebase.py`, `senses/idle.py`, `triggers/` | the clock is read; nothing is scheduled *because* of the hour
-| Regulation | Kidney | filtration: what gets thrown away rather than kept. | part | - | `skills/cleanup_apply.py`, `skills/empty_trash.py`, `skills/power_profile.py`, `cues.py` | cleanup and empty-trash are consented skills with no organ at all - they are the only actuators that discard rather than change, and a body filters continuously rather than when asked
+| Regulation | Kidney | filtration: what gets thrown away rather than kept. | part | - | `skills/power_profile.py`, `cues.py` | cleanup and empty-trash, the only actuators that discard rather than change, moved to the shani-sysadmin app (shani-chronoa-extras), so this body has none of its own - and a body filters continuously rather than when asked
 | Memory and learning | Hippocampus | what it was told, and what it perceived. | built | `memory` | `senses/store.py`, `conversation_store.py`, `local_embed.py` |
 | Memory and learning | Sleep | consolidation: turning a long conversation into something usable. | built | - | `consolidation.py`, `compression.py` |
 | Memory and learning | Synaptic plasticity | learning from how a call went - the outcome, whether it was approved, undone. | built | `brain` | `learning.py`, `tool_tracking.py`, `tool_select.py` |
@@ -905,7 +905,7 @@ works and stops short of something specific.
 - **Brainstem** - the Heart below says 'a liveness signal exists per subsystem; nothing consumes it yet' - this is what would consume it. The daemon's rules and senses survive every state, and the model's own cycle does not govern them.
 - **Circadian rhythm** - the clock is read; nothing is scheduled *because* of the hour.
 - **Thymus** - Immune system guards the boundary and that organ is built, but nothing *produces* anything. Learning reorders the tools already allowed by their verdicts, which is immune memory with nowhere to be made; there is no factory, only the record.
-- **Kidney** - cleanup and empty-trash are consented skills with no organ at all - they are the only actuators that discard rather than change, and a body filters continuously rather than when asked.
+- **Kidney** - cleanup and empty-trash, the only actuators that discard rather than change, moved to the shani-sysadmin app (shani-chronoa-extras), so this body has none of its own - and a body filters continuously rather than when asked.
 - **Endocrine system** - reward.py now supplies the per-outcome number that tool_tracking records; it is advisory only and changes no consent decision.
 
 ### How to keep this true

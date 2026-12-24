@@ -465,15 +465,14 @@ INVENTORY: Tuple[Organ, ...] = (
         "Kidney",
         "filtration: what gets thrown away rather than kept",
         (
-            "skills/cleanup_apply.py",
-            "skills/empty_trash.py",
             "skills/power_profile.py",
             "cues.py",
         ),
         PART,
-        missing="cleanup and empty-trash are consented skills with no organ at "
-        "all - they are the only actuators that discard rather than "
-        "change, and a body filters continuously rather than when asked",
+        missing="cleanup and empty-trash, the only actuators that discard "
+        "rather than change, moved to the shani-sysadmin app "
+        "(shani-chronoa-extras), so this body has none of its own - and a body "
+        "filters continuously rather than when asked",
     ),
     Organ(
         "endocrine",

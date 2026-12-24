@@ -144,7 +144,7 @@ def test_the_route_is_the_page_that_actually_writes_the_key():
     import pathlib
 
     window = pathlib.Path(__file__).resolve().parents[1] / "usr/lib/shani-chronoa" \
-        / "shani_chronoa" / "settings_window"
+        / "shani_chronoa" / "ui_gtk" / "settings_window"
     writers = [p.name for p in window.glob("*.py")
                if '"gateways"' in p.read_text(encoding="utf-8", errors="replace")]
     assert writers == ["privacy.py"], (

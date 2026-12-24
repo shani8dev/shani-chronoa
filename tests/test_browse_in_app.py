@@ -85,6 +85,8 @@ def test_consent_is_checked_before_either_browser(gsettings_env, no_provider, mo
     from shani_chronoa import browser_bridge
     from shani_chronoa.gui import browser_driver
     from shani_chronoa.skills import browse
+    from shani_chronoa.config import ChronoaConfig
+    ChronoaConfig().set("web-sense-enabled", "false")   # the shipped table has it on
     touched = []
     monkeypatch.setattr(browse, "_act", lambda a: touched.append("chromium") or "x")
     monkeypatch.setattr(browser_driver, "act", lambda a: touched.append("in-app") or "x")

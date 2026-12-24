@@ -57,7 +57,7 @@ def test_the_row_carries_an_accessible_label():
 def test_a_failed_call_says_so_in_visible_words():
     """Not only to a screen reader. The two icons are the same size and weight."""
     src = _src()
-    assert 'label="did not work"' in src, (
+    assert 'label=_("did not work")' in src, (
         "a failed call is still distinguished only by an icon a person has to "
         "already know how to read")
 
@@ -73,7 +73,7 @@ def test_a_succeeded_call_is_not_labelled_as_a_failure():
     guard = src.split("if not ok:", 1)
     assert len(guard) == 2, "the visible label is not inside an `if not ok:` guard"
     tail = guard[1]
-    assert tail.split("summary = ", 1)[0].count('label="did not work"') == 1, (
+    assert tail.split("summary = ", 1)[0].count('label=_("did not work")') == 1, (
         "the label is not between the guard and the summary")
 
 

@@ -31,7 +31,7 @@ from pathlib import Path
 _REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO / "usr" / "lib" / "shani-chronoa"))
 
-_APP = _REPO / "usr" / "lib" / "shani-chronoa" / "shani_chronoa" / "app"
+_APP = _REPO / "usr" / "lib" / "shani-chronoa" / "shani_chronoa" / "ui_gtk" / "app"
 
 
 def _source() -> str:

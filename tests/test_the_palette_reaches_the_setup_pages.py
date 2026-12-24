@@ -52,7 +52,7 @@ def _registered_actions() -> set:
     The pattern is the one `tests/test_about.py` already uses for the
     accelerators: the code is the authority on what the app has.
     """
-    path = _REPO / "usr" / "lib" / "shani-chronoa" / "shani_chronoa" / "app" / "application.py"
+    path = _REPO / "usr" / "lib" / "shani-chronoa" / "shani_chronoa" / "ui_gtk" / "app" / "application.py"
     tree = ast.parse(path.read_text(encoding="utf-8"))
     names = set()
     for node in ast.walk(tree):
