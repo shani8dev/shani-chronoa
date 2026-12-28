@@ -444,9 +444,14 @@ def start_cue(name: str):
         # forever and does nothing.
         _CUES[name] = None
         return None, _CUE_LAYER_CAVEAT
+    # beside this checkout's usr/bin (ui_gtk, shani_chronoa, shani-chronoa, lib
+    # -> usr: four levels since the move under ui_gtk; three found usr/lib/bin,
+    # which does not exist, so no cue layer ever started), else the installed one
     launcher = os.path.abspath(os.path.join(
         os.path.dirname(os.path.abspath(__file__)),
-        "..", "..", "..", "bin", "shani-chronoa-overlay"))
+        "..", "..", "..", "..", "bin", "shani-chronoa-overlay"))
+    if not os.path.exists(launcher):
+        launcher = shutil.which("shani-chronoa-overlay") or launcher
     if not os.path.exists(launcher):
         return None, "the cue layer is not installed, so the driving will not be visible"
     try:

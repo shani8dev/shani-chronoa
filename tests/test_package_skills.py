@@ -9,7 +9,6 @@ SetBrightness on real hardware.
 
 import os
 import subprocess
-from pathlib import Path
 
 import pytest
 
@@ -83,9 +82,17 @@ def test_accessibility_sets_gnome_keys(monkeypatch):
 
 
 def test_brightness_falls_back_to_logind_when_sysfs_is_root_only(monkeypatch):
-    def denied(self, _):
-        raise PermissionError
-    monkeypatch.setattr(Path, "write_text", denied)
+    # The module's own backlight root refuses the write. Patching the global
+    # `Path.write_text` passed here and not in the full CI run, where the real
+    # write ran and hit a missing /sys node (2026-12-28).
+    class _RootOnly:
+        def __truediv__(self, _):
+            return self
+
+        def write_text(self, _):
+            raise PermissionError
+
+    monkeypatch.setattr(brightness, "_BACKLIGHT", _RootOnly())
     seen = []
     monkeypatch.setattr(brightness.subprocess, "run", lambda argv, **k: seen.append(argv) or _cp())
     assert brightness._set("intel_backlight", 9514) == ""

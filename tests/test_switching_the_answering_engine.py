@@ -11,7 +11,25 @@ reference and reads that one on every request, so setting only `self.llm` would
 look like a switch and not be one.
 """
 
+import pytest
+
 from shani_chronoa.app.brain import BrainMixin
+
+
+@pytest.fixture(autouse=True)
+def _a_local_model_is_running(monkeypatch):
+    """The switch is under test, not this machine's models: `llm_choice`
+    honestly refuses "local" where no model is installed (CI, a fresh box), so
+    the local llama.cpp server is stood in as up. A refusal for a missing model
+    is `test_llm_choice`'s subject, not this file's."""
+    from shani_chronoa import local_llm
+
+    class _Local:
+        def is_available(self):
+            return True
+
+    monkeypatch.setattr(local_llm, "is_up", lambda: True)
+    monkeypatch.setattr(local_llm, "LocalLLM", _Local)
 
 
 class _Privacy:

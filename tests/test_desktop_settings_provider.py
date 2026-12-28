@@ -190,7 +190,10 @@ def test_both_call_sites_reach_the_provider(monkeypatch):
             "switch-applications": "Switch between applications. Other words."
         },
     )
-    list_shortcuts._SUMMARY_CACHE.clear()
+    # a fresh cache owned by monkeypatch: clearing the real one left this
+    # stub's text in it, and test_list_shortcuts later read "Switch between
+    # applications" for the real schema (CI, 2026-12-28)
+    monkeypatch.setattr(list_shortcuts, "_SUMMARY_CACHE", {})
     got = list_shortcuts._summary_for(
         {"schema": "org.gnome.desktop.wm.keybindings", "key": "switch-applications"}
     )

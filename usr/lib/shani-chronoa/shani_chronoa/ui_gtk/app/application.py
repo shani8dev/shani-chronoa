@@ -1407,6 +1407,20 @@ class ChronoaApplication(VoiceMixin, BrainMixin, ConversationMixin, DesktopInteg
             actions += [str(i), str(option)]
         hints = {"urgency": GLib.Variant("y", 2), "resident": GLib.Variant("b", True),
                  "desktop-entry": GLib.Variant("s", "shani-chronoa")}
+        # Subscribed *before* posting: the bus applies this connection's match
+        # rule ahead of its Notify call, so a press that comes the moment the
+        # bubble appears is not lost. Subscribing after Notify returned left a
+        # gap a fast press fell into (CI, test_questions_reach_a_hidden_window).
+        posted = {"nid": 0}
+
+        def on_action(_conn, _sender, _path, _iface, _signal, params):
+            got, key = params.unpack()
+            if posted["nid"] and got == posted["nid"] and key.isdigit() and int(key) < len(options):
+                self.activate_action("answer-question", GLib.Variant("s", str(options[int(key)])))
+        watch = bus.signal_subscribe("org.freedesktop.Notifications",
+                                     "org.freedesktop.Notifications", "ActionInvoked",
+                                     "/org/freedesktop/Notifications", None,
+                                     Gio.DBusSignalFlags.NONE, on_action)
         try:
             reply = bus.call_sync(
                 "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
@@ -1417,18 +1431,11 @@ class ChronoaApplication(VoiceMixin, BrainMixin, ConversationMixin, DesktopInteg
                 GLib.VariantType.new("(u)"), Gio.DBusCallFlags.NONE, 5000, None)
             nid = int(reply.unpack()[0])
         except Exception:  # noqa: BLE001 - no notification server: the window still asks
+            bus.signal_unsubscribe(watch)
             logger.warning("could not post the question as a notification", exc_info=True)
             return GLib.SOURCE_REMOVE
+        posted["nid"] = nid
         self._question_note = nid
-
-        def on_action(_conn, _sender, _path, _iface, _signal, params):
-            got, key = params.unpack()
-            if got == nid and key.isdigit() and int(key) < len(options):
-                self.activate_action("answer-question", GLib.Variant("s", str(options[int(key)])))
-        watch = bus.signal_subscribe("org.freedesktop.Notifications",
-                                     "org.freedesktop.Notifications", "ActionInvoked",
-                                     "/org/freedesktop/Notifications", None,
-                                     Gio.DBusSignalFlags.NONE, on_action)
 
         def close():
             bus.signal_unsubscribe(watch)

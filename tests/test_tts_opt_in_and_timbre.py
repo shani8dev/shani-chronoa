@@ -65,7 +65,9 @@ SHERPA_TAR = _tarball({
     f"sherpa-onnx-{sherpa.VERSION}-linux-x64-shared/bin/sherpa-onnx-offline-tts":
         (b"#!/bin/sh\nexit 0\n", 0o755)})
 MODEL_TAR = _tarball({f"{voices._KOKORO_MODEL_DIR}/{name}": (b"x", 0o644) for name in
-                      ("model.int8.onnx", "voices.bin", "tokens.txt", "espeak-ng-data/phontab")})
+                      # v1.0's layout: lexicons, not espeak-ng data (voices.kokoro_files)
+                      ("model.int8.onnx", "voices.bin", "tokens.txt",
+                       "lexicon-us-en.txt", "lexicon-gb-en.txt")})
 
 
 @pytest.fixture

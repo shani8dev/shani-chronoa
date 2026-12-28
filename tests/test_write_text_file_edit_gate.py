@@ -28,8 +28,6 @@ grant made in the test would be invisible to the skill.
 
 from __future__ import annotations
 
-import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -42,29 +40,23 @@ from shani_chronoa.skills import write_text_file as W  # noqa: E402
 from shani_chronoa.capabilities import gate_label  # noqa: E402
 
 
-def _compile_schemas(directory: Path) -> None:
-    source = _REPO / "usr" / "share" / "glib-2.0" / "schemas"
-    shutil.copytree(source, directory, dirs_exist_ok=True)
-    subprocess.run(["glib-compile-schemas", str(directory)], check=True)
-
-
-def _keyfile(backend: Path, **settings) -> None:
-    """A gsettings keyfile whose group is the *schema id*, not the id's path."""
-    settings_dir = backend / "glib-2.0" / "settings"
-    settings_dir.mkdir(parents=True, exist_ok=True)
-    lines = "\n".join(f"{k}={'true' if v else 'false'}" for k, v in settings.items())
-    (settings_dir / "keyfile").write_text(f"[org/shani/chronoa]\n{lines}\n")
+def _settings(tmp_path, monkeypatch, on: bool) -> None:
+    """`file-edit-enabled` set in the person's settings file - the one place
+    Chronoa reads settings from (settings_file.py; GSettings is only migrated
+    once, so a keyfile written here would be ignored and the control would lie)."""
+    config_home = tmp_path / "config"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config_home))
+    from shani_chronoa import settings_file
+    settings_file.set_value("file-edit-enabled", on)
+    data = settings_file._read_json(settings_file.user_path())
+    data[settings_file.MIGRATION_KEY] = True       # nothing old left to migrate over it
+    settings_file.write_user(data)
 
 
 @pytest.fixture
 def editing_granted(tmp_path, monkeypatch):
-    """`file-edit-enabled` genuinely on, read through a real keyfile backend."""
-    backend = tmp_path / "gsettings"
-    _compile_schemas(backend)
-    _keyfile(backend, **{"file-edit-enabled": True})
-    monkeypatch.setenv("GSETTINGS_BACKEND", "keyfile")
-    monkeypatch.setenv("GSETTINGS_SCHEMA_DIR", str(backend))
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(backend))
+    """`file-edit-enabled` genuinely on, read back through ChronoaConfig."""
+    _settings(tmp_path, monkeypatch, True)
     from shani_chronoa.config import ChronoaConfig
     assert ChronoaConfig().get_bool("file-edit-enabled", False) is True, (
         "the control did not take, so every refusal below would pass anyway")
@@ -72,12 +64,7 @@ def editing_granted(tmp_path, monkeypatch):
 
 @pytest.fixture
 def editing_off(tmp_path, monkeypatch):
-    backend = tmp_path / "gsettings"
-    _compile_schemas(backend)
-    _keyfile(backend, **{"file-edit-enabled": False})
-    monkeypatch.setenv("GSETTINGS_BACKEND", "keyfile")
-    monkeypatch.setenv("GSETTINGS_SCHEMA_DIR", str(backend))
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(backend))
+    _settings(tmp_path, monkeypatch, False)
     from shani_chronoa.config import ChronoaConfig
     assert ChronoaConfig().get_bool("file-edit-enabled", False) is False
 

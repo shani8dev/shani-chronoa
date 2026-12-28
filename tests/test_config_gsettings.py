@@ -468,6 +468,9 @@ class TestTheSettingsFileIsTheSingleReader:
         monkeypatch.setattr(settings_file, "_gsettings_values",
                             lambda: {"i2c-write-enabled": True})
         monkeypatch.setattr(settings_file, "retired_values", lambda: {})
+        # a first start: the suite's baseline file is already marked migrated
+        self._path().unlink(missing_ok=True)
+        settings_file.invalidate()
         ChronoaConfig()
         data = json.loads(self._path().read_text())
         assert data["i2c-write-enabled"] is True

@@ -36,12 +36,18 @@ XML = """<node><interface name="org.freedesktop.Notifications">
 <method name="CloseNotification"><arg type="u"/></method>
 <signal name="ActionInvoked"><arg type="u"/><arg type="s"/></signal></interface></node>"""
 node = Gio.DBusNodeInfo.new_for_xml(XML)
+INSTANT = "--instant" in sys.argv
 bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
 def call(conn, sender, path, iface, method, params, inv):
     if method == "Notify":
         a = params.unpack()
         print(json.dumps({"notify": {"summary": a[3], "body": a[4], "actions": a[5]}}), flush=True)
         inv.return_value(GLib.Variant("(u)", (7,)))
+        if INSTANT:
+            bus.emit_signal(None, "/org/freedesktop/Notifications",
+                            "org.freedesktop.Notifications", "ActionInvoked",
+                            GLib.Variant("(us)", (7, "0")))
+            bus.flush_sync(None)
     else:
         print(json.dumps({"close": params.unpack()[0]}), flush=True)
         inv.return_value(None)
@@ -98,13 +104,14 @@ class _Stub:
 
 
 @pytest.fixture
-def server():
+def server(request):
+    instant = ["--instant"] if getattr(request, "param", "") == "instant" else []
     bus = Gio.TestDBus.new(Gio.TestDBusFlags.NONE)
     bus.up()
     # The address passed explicitly: TestDBus sets it in the C environment,
     # which os.environ does not see - the first version's server joined the
     # person's real session bus instead (where GNOME Shell holds the name).
-    proc = subprocess.Popen([sys.executable, "-c", _SERVER], text=True,
+    proc = subprocess.Popen([sys.executable, "-c", _SERVER, *instant], text=True,
                             env={**os.environ, "DBUS_SESSION_BUS_ADDRESS": bus.get_bus_address()},
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     seen = []
@@ -172,3 +179,16 @@ def test_a_window_in_front_gets_no_notification(server):
     _ask(_Stub(active=True), ["Allow this once", "Deny"])
     _drain(seconds=1.0)
     assert not any("notify" in s for s in seen)
+
+
+@pytest.mark.parametrize("server", ["instant"], indirect=True)
+def test_a_press_the_moment_the_bubble_appears_still_answers(server):
+    """The press can beat the reply to Notify: a touch, a fast click, or a
+    server that acts at once. Subscribing only after Notify returned lost it,
+    because the bus had broadcast the signal before the match rule existed."""
+    _proc, seen = server
+    app = _Stub(active=False)
+    _ask(app, ["Allow this once", "Deny"])
+    _drain(lambda: app.window.answered)
+    assert app.window.answered == ["Allow this once"], (
+        "a press that came with the bubble was lost")

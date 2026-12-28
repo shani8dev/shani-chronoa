@@ -40,6 +40,13 @@ os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 os.environ["SHANI_CHRONOA_KEYRING"] = "0"
 # never start a real whisper-server from a test
 os.environ["SHANI_CHRONOA_STT_SERVER"] = "0"
+# GTK asks the desktop portals for their versions at start, and on a box with a
+# session bus but no portals (CI) each ask waits 25 s: a window harness lost 50 s
+# before its window existed and gave up waiting (CI log, 2026-12-28). Nothing
+# here tests GTK's portals; every window and its children skip them.
+_gdk_debug = os.environ.get("GDK_DEBUG", "")
+if "no-portals" not in _gdk_debug:
+    os.environ["GDK_DEBUG"] = ",".join(x for x in (_gdk_debug, "no-portals") if x)
 
 import pytest
 

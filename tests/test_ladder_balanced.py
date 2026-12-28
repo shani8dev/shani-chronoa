@@ -96,11 +96,41 @@ class TestWhatWouldBeSent:
         """A fresh sample is a different experiment, and the comparison void."""
         assert tool.CASES == "time,weather,volume,set_timer,reminder"
 
-    def test_the_evaluator_is_told_which_port_the_server_is_on(self):
+    def test_the_evaluator_is_told_which_port_the_server_is_on(self, monkeypatch):
         """A silent default of 8765 is a run against somebody else's server.
 
         The user's own server holds 8765 on this box, so a hardcoded default is
         how the eval gets answered by a model nobody started.
+
+        Runs `main()` with the server, its health check and the evaluator
+        stubbed, so it needs no model on disk: the first version asserted that
+        the 1.1 GB base model existed in the checkout's cache, which held on a
+        development machine and on no CI runner (2026-12-28), and never looked
+        at a port.
         """
         assert str(tool.REPO) in str(tool.__file__)
-        assert tool.BASE.exists()
+        started, evaluated = [], []
+
+        class _Server:
+            def terminate(self):
+                pass
+
+            def wait(self, timeout=None):
+                return 0
+
+        monkeypatch.setattr(tool, "delta_norms", lambda: [("a.gguf", 1.0), ("b.gguf", 2.0)])
+        monkeypatch.setattr(tool.subprocess, "Popen",
+                            lambda argv, **k: started.append(argv) or _Server())
+        monkeypatch.setattr(tool.urllib.request, "urlopen",
+                            lambda url, timeout=None: evaluated.append(url) or __import__("io").BytesIO(b"ok"))
+        monkeypatch.setattr(tool.time, "sleep", lambda _s: None)
+        monkeypatch.setattr(tool.subprocess, "run",
+                            lambda cmd, **k: evaluated.append(cmd) or type("R", (), {"returncode": 0})())
+
+        assert tool.main(["--port", "8799"]) == 0
+        server = started[0]
+        assert server[server.index("--port") + 1] == "8799"
+        assert evaluated[0] == "http://127.0.0.1:8799/health"
+        cmd = evaluated[1]
+        assert cmd[cmd.index("--port") + 1] == "8799", (
+            "the evaluator was not told the port, so it asks whatever holds its default")

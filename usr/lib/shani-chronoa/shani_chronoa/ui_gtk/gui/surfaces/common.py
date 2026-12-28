@@ -411,7 +411,10 @@ def status_row(status: str, summary: str, detail: str = "") -> Gtk.Widget:
     spoken = home_paths(full)
 
     if adw_ready():
-        row = Adw.ActionRow()
+        # plain text: `detail` is often an error message ("... $DBUS_SESSION_BUS_ADDRESS
+        # and $XDG_RUNTIME_DIR not defined", a path with "&"), and as Pango
+        # markup a row with one of those showed nothing at all (CI, 2026-12-28)
+        row = Adw.ActionRow(use_markup=False)
         row.set_title(word)
         row.set_subtitle(spoken)
         row.add_css_class(STATUS_ROW_CSS)

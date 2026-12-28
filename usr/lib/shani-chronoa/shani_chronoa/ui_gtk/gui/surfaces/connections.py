@@ -57,8 +57,8 @@ def _binary(name: str) -> str:
     found = shutil.which(name)
     if found:
         return found
-    # surfaces, gui, shani_chronoa, shani-chronoa, lib, usr
-    local = Path(__file__).resolve().parents[5] / "bin" / name
+    # surfaces, gui, ui_gtk, shani_chronoa, shani-chronoa, lib -> usr
+    local = Path(__file__).resolve().parents[6] / "bin" / name
     return str(local) if local.exists() else ""
 
 

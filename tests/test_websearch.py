@@ -597,15 +597,20 @@ class TestFeedProviders:
         compiled schema in a temp home.
         """
         import shani_chronoa.netjson as netjson
+        from urllib.parse import unquote_plus
         seen = []
-        netjson.get_bytes = lambda c, u, p=None: (seen.append(p or {}), b"")[1]
+        # through monkeypatch: assigned directly, this stub outlived the test
+        monkeypatch.setattr(netjson, "get_bytes",
+                            lambda c, u, p=None: (seen.append((u, p or {})), b"")[1])
         monkeypatch.setattr(W, "_fetch_json",
                              lambda url, params, component: ({}, ""))
         W.search("arch linux news")
         assert seen, "nothing was requested"
-        for params in seen:
-            assert any("arch linux news" in str(v)
-                       for v in params.values()), params
+        # in the params or already in the URL: an engine that builds its own
+        # query string sends no params (CI, 2026-12-28: `{}`)
+        for url, params in seen:
+            assert "arch linux news" in unquote_plus(str(url)) or any(
+                "arch linux news" in str(v) for v in params.values()), (url, params)
 
 
 def test_the_answer_credits_the_publisher_not_the_index(allowed, monkeypatch):

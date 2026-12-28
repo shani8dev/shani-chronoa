@@ -117,7 +117,8 @@ class EmailPage:
         group.add(check_row)
         group._needle_extra.append((check_row, "check account login".lower()))
 
-        note = Adw.ActionRow(title="Password", subtitle=email_setup.PASSWORD_NOTE)
+        # plain text: "email:<user>" is not markup, and as markup the row showed nothing
+        note = Adw.ActionRow(title="Password", subtitle=email_setup.PASSWORD_NOTE, use_markup=False)
         note.set_tooltip_text(email_setup.PASSWORD_NOTE)
         group.add(note)
         group._needle_extra.append((note, "password keyring".lower()))

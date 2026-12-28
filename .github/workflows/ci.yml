@@ -26,7 +26,13 @@ jobs:
       # shared template's dependency-install step must NOT shadow it:
       # it installs pytest + httpx only, which is exactly what this
       # repo's own conftest documents as its required dep set.
+      # shani-chronoa-extras beside this checkout, as on a development machine:
+      # conftest puts ../shani-chronoa-extras on sys.path, and its sysadmin
+      # skills are the only callers of netprovision.make_plan/write_envelope,
+      # which test_no_unwired_public_helper otherwise reports as dead (CI,
+      # 2026-12-28). The repository is public.
       test-command: |
+        [ -d ../shani-chronoa-extras ] || git clone -q --depth 1 https://github.com/shani8dev/shani-chronoa-extras ../shani-chronoa-extras
         mkdir -p /tmp/.X11-unix; Xvfb :0 -screen 0 1280x800x24 & sleep 1; DISPLAY=:0 GDK_BACKEND=x11 env PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/ -v -p no:cacheprovider; kill %1 2>/dev/null
       # The runner's own stack, not ubuntu-latest's: the app needs libadwaita
       # newer than 24.04's 1.5, and on 24.04 the GUI tests segfaulted the run.

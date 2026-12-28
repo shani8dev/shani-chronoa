@@ -75,8 +75,11 @@ MAX_EMBED_CHARS = 8192
 #. the model cache live, and a walker that cannot tell those apart from a person's
 #. notes is better off saying "name the directory". `path=` overrides all of this -
 #. the caller names a directory, and this list applies to subdirectories of it.
+#. `.config` too: every app's settings, Chronoa's own settings.json and the
+#. tokens some apps keep there are not a person's notes, and searching them by
+#. meaning would hand an app's secrets to whoever asks the index.
 SKIP_DIRS = frozenset({
-    ".cache", ".local", ".mozilla", ".thunderbird", ".thumbnails", ".trash",
+    ".cache", ".config", ".local", ".mozilla", ".thunderbird", ".thumbnails", ".trash",
     "Trash", ".steam", ".wine", ".gradle", ".ollama", ".ollama-models",
     "__pycache__", "node_modules", ".venv", "venv", ".tox", ".mypy_cache",
     ".ruff_cache", ".pytest_cache", ".git", ".svn", ".hg", ".cargo",
