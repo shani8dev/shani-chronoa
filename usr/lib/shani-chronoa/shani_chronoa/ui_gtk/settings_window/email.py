@@ -117,8 +117,12 @@ class EmailPage:
         group.add(check_row)
         group._needle_extra.append((check_row, "check account login".lower()))
 
-        # plain text: "email:<user>" is not markup, and as markup the row showed nothing
-        note = Adw.ActionRow(title="Password", subtitle=email_setup.PASSWORD_NOTE, use_markup=False)
+        # plain text: "email:<user>" is not markup, and as markup the row showed nothing.
+        # Markup off first, then the text: given together to the constructor, the
+        # subtitle can be set (and parsed) before use-markup is (CI, 2026-12-28).
+        note = Adw.ActionRow(use_markup=False)
+        note.set_title("Password")
+        note.set_subtitle(email_setup.PASSWORD_NOTE)
         note.set_tooltip_text(email_setup.PASSWORD_NOTE)
         group.add(note)
         group._needle_extra.append((note, "password keyring".lower()))
