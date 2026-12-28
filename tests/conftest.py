@@ -118,8 +118,40 @@ sys.path.insert(0, str(PKG_DIR))
 sys.path.insert(0, str(Path(os.environ.get("SHANI_SYSADMIN_ROOT", "").strip() or REPO_ROOT.parent / "shani-chronoa-extras")))
 
 
+def _nothing_granted(xdg: Path) -> None:
+    """Every permission and sense switch as a first launch had it before the
+    shipped table, in this test's own person layer.
+
+    The shipped table (usr/share/shani-chronoa/settings.json, 2026-11-26) turns
+    the everyday senses and the destructive switches on - still asking per
+    action - which is the product. The suite was written against a first
+    launch where nothing is granted, and a refusal can only be tested from
+    there. So that is where each test starts; a test that grants something
+    sets it itself, and one about the shipped defaults is marked
+    `shipped_defaults` and sees the table as a person does.
+    """
+    import json
+
+    table = json.loads(
+        (Path(__file__).resolve().parents[1] / "usr/share/shani-chronoa/settings.json")
+        .read_text(encoding="utf-8"))["settings"]
+    # "Nothing granted" as the suite was written against it: the gschema's own
+    # boolean defaults (memory on, every other sense and permission off).
+    import xml.etree.ElementTree as ET
+    schema = ET.parse(Path(__file__).resolve().parents[1]
+                      / "usr/share/glib-2.0/schemas/org.shani.chronoa.gschema.xml")
+    baseline = {k.get("name"): (k.findtext("default") or "").strip() == "true"
+                for k in schema.getroot().iter("key") if k.get("type") == "b"}
+    off = {key: baseline[key] for key, row in table.items()
+           if key in baseline and row.get("type") == "b"
+           and (row.get("consent") or key.endswith("-sense-enabled"))}
+    target = xdg / "shani-chronoa" / "settings.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(off), encoding="utf-8")
+
+
 @pytest.fixture(autouse=True)
-def _hermetic_env(tmp_path, monkeypatch):
+def _hermetic_env(tmp_path, monkeypatch, request):
     """Isolate every test from the real user environment."""
     monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
     home = tmp_path / "home"
@@ -139,6 +171,12 @@ def _hermetic_env(tmp_path, monkeypatch):
     xdg = home / ".config"
     xdg.mkdir()
     monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg))
+    if request.node.get_closest_marker("shipped_defaults") is None:
+        _nothing_granted(xdg)
+    # the merged layers are cached until a file monitor fires (a main loop the
+    # suite does not run): drop the previous test's values, whatever it wrote
+    from shani_chronoa import settings_file
+    settings_file.invalidate()
     # **Nor the developer's own model server.** `local_llm.answering_key()`
     # asks a running llama-server what it has loaded, and on a machine where
     # one is up every "nothing installed" test read its model ("1.7B" where the
@@ -838,6 +876,11 @@ def pytest_configure(config):
         # **`pytest.exit`, not a raise.** A raise here is an INTERNALERROR, which
         # reads as a broken checkout rather than as "wait for the other run".
         pytest.exit(held, returncode=3)
+    config.addinivalue_line(
+        "markers",
+        "shipped_defaults: start from the shipped settings table (the everyday "
+        "preset) rather than from nothing granted",
+    )
     config.addinivalue_line(
         "markers",
         "holds_organs: this test leaves a body activity open on purpose - it is "

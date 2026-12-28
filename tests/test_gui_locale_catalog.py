@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-GUI = REPO / "usr/lib/shani-chronoa/shani_chronoa/gui"
+GUI = REPO / "usr/lib/shani-chronoa/shani_chronoa/ui_gtk/gui"
 SURFACES = GUI / "surfaces"
 
 import sys  # noqa: E402

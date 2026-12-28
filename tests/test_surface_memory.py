@@ -191,7 +191,7 @@ class TestModuleContract:
 
     def test_it_is_the_module_the_registry_names(self):
         assert sys.modules["shani_chronoa.gui.surfaces.memory"] is surface
-        assert surface.__name__ == "shani_chronoa.gui.surfaces.memory"
+        assert surface.__name__ == "shani_chronoa.ui_gtk.gui.surfaces.memory"  # the old name aliases it
 
     def test_the_icon_is_a_real_icon_name_on_this_machine(self):
         """A symbolic icon nothing ships renders as a blank space-shaped gap in

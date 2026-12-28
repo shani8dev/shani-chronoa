@@ -184,6 +184,7 @@ class TestEverySenseHasAConsentKey:
             )
         )
 
+    @pytest.mark.shipped_defaults
     def test_only_senses_whose_schema_default_is_true_are_allowed_out_of_the_box(
         self, chronoa_config, registry, gsettings_env
     ):

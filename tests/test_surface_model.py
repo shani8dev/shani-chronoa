@@ -248,7 +248,7 @@ class TestModuleContract:
         so a module that does not answer to that name is a hole in the sidebar
         that only a lookup notices."""
         assert sys.modules["shani_chronoa.gui.surfaces.model"] is surface
-        assert surface.__name__ == "shani_chronoa.gui.surfaces.model"
+        assert surface.__name__ == "shani_chronoa.ui_gtk.gui.surfaces.model"  # the old name aliases it
 
     def test_the_icon_name_is_one_the_theme_actually_has(self):
         """An icon name nothing ships renders as a blank space in the sidebar,

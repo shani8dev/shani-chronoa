@@ -651,6 +651,13 @@ class TestEveryEventTypeIsArmableOnceItsKeyIsGranted:
             config, "_valid_keys",
             {k for k in config._valid_keys if k != f"{event_type}-sense-enabled"},
         )
+        # an install that predates the key predates its row in the shipped
+        # settings table too, which is where the fallback looks first
+        from shani_chronoa import settings_table
+        monkeypatch.setattr(
+            settings_table, "KEYS",
+            tuple(k for k in settings_table.KEYS if k != f"{event_type}-sense-enabled"),
+        )
         assert config.sense_allowed(event_type) is False, (
             f"{event_type} is permitted by an install whose schema has no "
             f"{event_type}-sense-enabled; the fallback must be false"

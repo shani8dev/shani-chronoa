@@ -259,7 +259,7 @@ class TestModuleContract:
         each name in `SURFACE_IDS`; a module that does not answer to that name is
         a hole in the sidebar only a lookup notices."""
         assert sys.modules["shani_chronoa.gui.surfaces.voice"] is surface
-        assert surface.__name__ == "shani_chronoa.gui.surfaces.voice"
+        assert surface.__name__ == "shani_chronoa.ui_gtk.gui.surfaces.voice"  # the old name aliases it
 
     def test_the_registry_names_this_surface_exactly_once(self):
         """Read as source, not through `all_surfaces()`: that imports every

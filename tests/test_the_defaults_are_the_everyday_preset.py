@@ -34,6 +34,10 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
+# about the shipped defaults themselves: start from the table, not from
+# conftest's nothing-granted layer
+pytestmark = pytest.mark.shipped_defaults
+
 gi = pytest.importorskip("gi")
 from gi.repository import Gio  # noqa: E402
 

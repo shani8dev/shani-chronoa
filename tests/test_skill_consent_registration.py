@@ -62,6 +62,15 @@ REGISTERED = ("file-edit-enabled", "todo-list-enabled", "trigger-control-enabled
 CONTROL = "file-delete-enabled"
 
 
+def _shipped_default(key: str) -> bool:
+    """The default a fresh install reads: the shipped settings table's, which
+    `ChronoaConfig` resolves through (the gschema's <default> is older and
+    disagrees for the keys the everyday preset turned on)."""
+    from shani_chronoa import settings_table
+
+    return bool(settings_table.default_for(key))
+
+
 def _schema_keys() -> dict:
     """`{key name: <default> text}` as parsed from the XML, not the compiled store.
 
@@ -149,6 +158,7 @@ def test_valid_keys_contains_the_key(gsettings_env, hermetic, key):
     )
 
 
+@pytest.mark.shipped_defaults
 @pytest.mark.parametrize('key', REGISTERED + (CONTROL,))
 def test_get_bool_resolves_from_the_schema_not_the_fallback(gsettings_env, hermetic, key):
     """The caller's default must lose to the schema's.
@@ -162,7 +172,7 @@ def test_get_bool_resolves_from_the_schema_not_the_fallback(gsettings_env, herme
     key defaults to `false` - and two of them no longer do. The control key
     proves the assertion can still tell the two paths apart.
     """
-    schema_default = _schema_keys()[key] == 'true'
+    schema_default = _shipped_default(key)
     poison = not schema_default
 
     assert ChronoaConfig().get_bool(key, poison) is schema_default, (
@@ -171,6 +181,7 @@ def test_get_bool_resolves_from_the_schema_not_the_fallback(gsettings_env, herme
 
 
 
+@pytest.mark.shipped_defaults
 @pytest.mark.parametrize('key', REGISTERED)
 def test_unset_key_reads_the_schema_default(gsettings_env, hermetic, key):
     """Unset means "whatever the schema says", and is reported as that value
@@ -180,7 +191,7 @@ def test_unset_key_reads_the_schema_default(gsettings_env, hermetic, key):
     defaulted to `false`. The half that actually distinguishes "resolved to the
     schema" from "fell through to the caller's default" is the test above.
     """
-    schema_default = _schema_keys()[key] == 'true'
+    schema_default = _shipped_default(key)
 
     assert ChronoaConfig().get_bool(key, not schema_default) is schema_default
 
@@ -233,7 +244,11 @@ def test_a_refusal_names_the_key(gsettings_env, hermetic, module, name, key):
 
     allowed, reason = module._consent(config)
     assert not allowed, f'{name} was allowed with {key} shut'
-    assert key in reason, f"{name}'s refusal does not name {key}: {reason!r}"
+    # the settings row a person can find, not the raw key no screen spells
+    # (tests/test_the_skills_name_the_switch_not_the_key.py holds the other half)
+    from shani_chronoa.config import gate_label
+    assert gate_label(key) in reason, f"{name}'s refusal does not name {gate_label(key)!r}: {reason!r}"
+    assert key not in reason, f"{name}'s refusal spells the raw key {key}: {reason!r}"
 
 
 
@@ -308,6 +323,7 @@ def test_no_skill_default_declares_the_unreachable_file_write_key():
 
 
 
+@pytest.mark.shipped_defaults
 def test_control_key_still_resolves_after_the_change(gsettings_env, hermetic):
     """The pre-existing key must be untouched by the edit.
 
@@ -317,12 +333,20 @@ def test_control_key_still_resolves_after_the_change(gsettings_env, hermetic):
     """
     config = ChronoaConfig()
     assert CONTROL in config._valid_keys
-    assert config.get_bool(CONTROL, False) is False
+    shipped = _shipped_default(CONTROL)       # on: the everyday preset
+    assert config.get_bool(CONTROL, not shipped) is shipped
 
-    settings = _external_settings(hermetic)
-    settings.set_boolean(CONTROL, True)
-    Gio.Settings.sync()
-    assert ChronoaConfig().get_bool(CONTROL, False) is True
+    # an outside writer - the Settings window, a hand edit - writes the
+    # person's layer of the settings files, which every config reads
+    import json
+    from shani_chronoa import settings_file
+    path = settings_file.user_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = json.loads(path.read_text()) if path.exists() else {}
+    data[CONTROL] = not shipped
+    path.write_text(json.dumps(data))
+    settings_file.invalidate()     # what the file monitor does in the app
+    assert ChronoaConfig().get_bool(CONTROL, shipped) is (not shipped)
 
 
 def test_declared_key_matches_the_registry_mapping():
