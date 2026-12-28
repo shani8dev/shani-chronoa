@@ -46,7 +46,7 @@ def test_the_tool_corpus_the_assistant_is_actually_for_exists():
     from pathlib import Path
     path = Path(__file__).resolve().parents[1] / "tools" / "eval_cases.json"
     cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
-    assert len(cases) >= 200
+    assert len(cases) >= 170   # 175 since 2f639ad dropped the moved-tool cases
     assert all("say" in c for c in cases)
     # The case shapes are three, and a corpus that assumed one would mislabel
     # the other two: a tool call, a deliberate no-call, and an ask.

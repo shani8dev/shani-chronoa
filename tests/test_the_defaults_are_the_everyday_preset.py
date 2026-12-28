@@ -12,7 +12,17 @@ files, controls apps; never deletes, stops or powers off anything"*. Its rule is
 `key not in DESTRUCTIVE_CONSENT_KEYS or key == "file-edit-enabled"` - so it
 enables 34 and leaves the 12 destructive ones off.
 
-**These tests hold the schema defaults to that preset.** Two files drifting apart
+**Since 2026-11-26 the defaults are the shipped settings table**
+(usr/share/shani-chronoa/settings.json), not the GSettings schema - the schema
+is no longer packaged, and it still carries the old defaults. The table turns
+the destructive switches on (each still asked about every time) and the phone
+and landline on, so a fresh install is the `recommended` preset, which is
+defined as "what the table ships". `everyday` keeps its promise - never
+deletes, stops or powers off - and is still offered; it is just no longer what
+a fresh install is. The tests below that read the schema are about the
+schema's own consistency; the ones about *the defaults* read the table.
+
+**These tests used to hold the schema defaults to the everyday preset.** Two files drifting apart
 is the obvious failure: a key edited in the XML but not in `PRESETS`, or a preset
 widened without the schema following. Either would leave the default set
 describing something the code no longer agrees with.
@@ -87,24 +97,26 @@ def _settings():
     return Gio.Settings.new_with_backend(SCHEMA_ID, backend)
 
 
-def test_every_action_permission_defaults_to_what_the_everyday_preset_says():
-    """The invariant, read the way the app reads it.
+def test_every_action_permission_defaults_to_what_the_table_ships():
+    """The invariant, read the way the app reads it: a fresh `ChronoaConfig`
+    answers every action permission with the shipped table's default.
 
     One assertion over the whole set rather than 46, so a key that drifts is
     named in the failure.
     """
-    settings = _settings()
+    from shani_chronoa import settings_table
+    from shani_chronoa.config import ChronoaConfig
+
     assert capabilities.ACTION_CONSENT_KEYS, (
         "ACTION_CONSENT_KEYS is empty, so this test would pass by checking nothing")
-
+    config = ChronoaConfig()
     wrong = {
-        key: (settings.get_boolean(key), EVERYDAY(key))
+        key: (config.get_bool(key, None), settings_table.default_for(key))
         for key in capabilities.ACTION_CONSENT_KEYS
-        if settings.get_boolean(key) != bool(EVERYDAY(key))
+        if config.get_bool(key, None) != bool(settings_table.default_for(key))
     }
-
     assert not wrong, (
-        "schema defaults no longer match the `everyday` preset for %d key(s): %s"
+        "a fresh config does not read the table's defaults for %d key(s): %s"
         % (len(wrong), wrong))
 
 
@@ -131,16 +143,32 @@ def test_the_destructive_keys_ship_shut():
     number, and that is the point of pinning it - a destructive key that
     arrives without a review is a default that deletes something.
     """
-    settings = _settings()
     shut = sorted(k for k in capabilities.DESTRUCTIVE_CONSENT_KEYS if not EVERYDAY(k))
 
     assert len(shut) == 13, (
         "the set of destructive keys the preset shuts is %d, not 13: %s"
         % (len(shut), shut))
 
+    # **The everyday preset shuts them**, which is what choosing it promises.
     for key in shut:
-        assert settings.get_boolean(key) is False, (
-            "%s ships on by default; it deletes, stops or powers off" % key)
+        assert EVERYDAY(key) is False, key
+
+    # **What ships is the table**, which turns most of them on (2026-11-26).
+    # That this test used to read the stale schema and pass is how the gap
+    # went unnoticed. A destructive switch that ships on is only acceptable
+    # because it is never a standing yes: every tool it gates is bypass-immune,
+    # so it is asked about every time and refused when nobody can be asked
+    # (tools.approval_step; tests/test_destructive_tools_always_ask.py runs
+    # that over every tool).
+    from shani_chronoa import permissions, settings_table
+    shipped_on = [k for k in shut if settings_table.default_for(k)]
+    gates = dict(capabilities.GATED)
+    gates.update(permissions._self_declared_gates())
+    for key in shipped_on:
+        tools_for_key = sorted(t for t, k in gates.items() if k == key)
+        assert all(permissions.is_bypass_immune(t) for t in tools_for_key), (
+            "%s ships on and gates a tool that runs without asking: %s"
+            % (key, tools_for_key))
 
 
 def test_editing_files_ships_on_because_it_is_not_destructive():
@@ -163,7 +191,7 @@ def test_the_preset_the_defaults_describe_is_the_one_reported():
     """
     from shani_chronoa.config import ChronoaConfig
 
-    assert capabilities.current_preset(ChronoaConfig()) == "everyday", (
+    assert capabilities.current_preset(ChronoaConfig()) == "recommended", (
         "a fresh config does not read back as the preset its defaults describe")
 
 
@@ -278,16 +306,20 @@ def test_nothing_writes_the_defaults_at_import_time():
     """Reading the defaults must not have written them.
 
     `ChronoaConfig` writes nothing on construction, and a fresh install should
-    look exactly like the schema until a person changes something. This is what
-    would catch a helper that "helpfully" applied a preset on first read.
+    look exactly like the shipped table until a person changes something. This
+    is what would catch a helper that "helpfully" applied a preset on first read.
     """
+    import json
+    from shani_chronoa import settings_file, settings_table
     from shani_chronoa.config import ChronoaConfig
 
     config = ChronoaConfig()
-    reread = Gio.Settings.new(SCHEMA_ID)
+    path = settings_file.user_path()
+    written = json.loads(path.read_text()) if path.exists() else {}
     changed = [
         key for key in capabilities.ACTION_CONSENT_KEYS
-        if config.get_bool(key, False) != reread.get_boolean(key)
+        if key in written
+        or config.get_bool(key, None) != bool(settings_table.default_for(key))
     ]
 
     assert not changed, (

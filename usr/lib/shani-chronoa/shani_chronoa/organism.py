@@ -236,8 +236,8 @@ INVENTORY: Tuple[Organ, ...] = (
         "balance: what deserves attention now, out of everything that happened",
         ("tool_select.py", "compression.py", "triggers/events.py"),
         PART,
-        missing="salience.py scores unattended urgences into a bounded "
-        "priority queue and reflex.announce applies a DND/rhythm "
+        missing="A salience score ranks unattended urgences into a bounded "
+        "priority queue and the announcer applies a DND/rhythm "
         "speak/notify/hold policy; percept selection is still by "
         "relevance, not by that score",
     ),
@@ -373,7 +373,7 @@ INVENTORY: Tuple[Organ, ...] = (
         "setpoints: the conditions it should notice on its own",
         ("triggers/rules.py", "approvals.py"),
         PART,
-        missing="setpoints.py offers built-in off-by-default presets "
+        missing="Built-in off-by-default setpoint presets are offered "
         "through manage_triggers; a preset still has to be armed "
         "by the user and never switches a consent key on",
     ),
@@ -384,7 +384,7 @@ INVENTORY: Tuple[Organ, ...] = (
         "the master gland: the setpoints the hypothalamus has none of",
         ("triggers/rules.py", "approvals.py"),
         PART,
-        missing="setpoints.py proposals are wired through manage_triggers; "
+        missing="Setpoint proposals are wired through manage_triggers; "
         "the per-context default posture that would set a policy "
         "once is still absent",
     ),
@@ -430,7 +430,7 @@ INVENTORY: Tuple[Organ, ...] = (
         BUILT,
         missing="an extractive digest and a queue of proposed facts, both "
         "written without calling a model; a dream runs over the "
-        "tool-call log (`dream.py`, on the daemon tick, and gated on "
+        "tool-call log (on the daemon tick, and gated on "
         "`background-mode-enabled`), but nothing proposes while a "
         "conversation is still in progress",
     ),
@@ -481,8 +481,8 @@ INVENTORY: Tuple[Organ, ...] = (
         "slow signals about how things are going: pain and reward",
         ("tool_tracking.py", "cues.py", "verification.py"),
         PART,
-        missing="reward.py now supplies the per-outcome number that "
-        "tool_tracking records; it is advisory only and changes "
+        missing="a reward signal now supplies the per-outcome number the "
+        "tool record keeps; it is advisory only and changes "
         "no consent decision",
     ),
     Organ(

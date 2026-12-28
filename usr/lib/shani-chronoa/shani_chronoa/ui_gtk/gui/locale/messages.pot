@@ -287,6 +287,9 @@ msgstr ""
 msgid "Models"
 msgstr ""
 
+msgid "All models"
+msgstr ""
+
 msgid "Everything Chronoa can run, what each one costs, and which are already here"
 msgstr ""
 

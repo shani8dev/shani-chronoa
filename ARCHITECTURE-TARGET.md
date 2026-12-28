@@ -862,7 +862,7 @@ there is no left pinky, because nothing in here has one.
 | Senses | Fingertips | reaching outward: looking something up beyond this machine. | part | - | `websearch.py`, `webtext.py`, `senses/web.py` | the only sense that leaves the machine by default - it is gated on the Web search switch and the egress layer records it, but no organ owned it until now, and it is the one sense a person would assume is covered by eyes or skin
 | Senses | Touch | contact: idle time, and what is plugged into it. | part | `nose` | `senses/idle.py`, `senses/devices.py`, `senses/usb.py`, `senses/bluetooth.py` | no raw input events, on purpose - it watches devices, not you
 | Senses | Tongue | taste: judging whether an action actually worked. | built | - | `verification.py`, `history_repair.py`, `guardrail.py` |
-| Senses | Vestibular sense | balance: what deserves attention now, out of everything that happened. | part | - | `tool_select.py`, `compression.py`, `triggers/events.py` | salience.py scores unattended urgences into a bounded priority queue and reflex.announce applies a DND/rhythm speak/notify/hold policy; percept selection is still by relevance, not by that score
+| Senses | Vestibular sense | balance: what deserves attention now, out of everything that happened. | part | - | `tool_select.py`, `compression.py`, `triggers/events.py` | A salience score ranks unattended urgences into a bounded priority queue and the announcer applies a DND/rhythm speak/notify/hold policy; percept selection is still by relevance, not by that score
 | Action | Mouth | speech: saying things, in the voice that was chosen. | built | `mouth` | `tts.py`, `voices.py`, `sherpa.py`, `audio.py` |
 | Action | Hands | acting: changing the world - files, windows, services, settings, devices. | built | `hands` | `tools.py`, `skills/`, `office/`, `portal.py`, `desktop_session.py`, `phone.py`, `landline/` |
 | Action | Legs | getting about without being asked: rules that fire on their own. | built | - | `triggers/rules.py`, `triggers/event_rules.py`, `skills/timer.py`, `approvals.py` |
@@ -875,15 +875,15 @@ there is no left pinky, because nothing in here has one.
 | Core | Brainstem | the involuntary: what keeps running when nobody is deciding. | part | - | `model_service.py`, `daemon.py`, `senses/idle.py` | the Heart below says 'a liveness signal exists per subsystem; nothing consumes it yet' - this is what would consume it. The daemon's rules and senses survive every state, and the model's own cycle does not govern them
 | Regulation | Heart | pulse: is it alive, is the model up, is the clock sane. | part | - | `model_service.py`, `local_llm.py`, `senses/timebase.py` | a liveness signal exists per subsystem; nothing consumes it yet
 | Regulation | Thermoregulation | keeping itself at a working temperature, and noticing when it cannot. | part | `nose` | `senses/thermalgrid.py`, `senses/hwmon.py`, `skills/power_profile.py` | it reads its temperature; it does not act on it unasked
-| Regulation | Hypothalamus | setpoints: the conditions it should notice on its own. | part | - | `triggers/rules.py`, `approvals.py` | setpoints.py offers built-in off-by-default presets through manage_triggers; a preset still has to be armed by the user and never switches a consent key on
-| Regulation | Pituitary gland | the master gland: the setpoints the hypothalamus has none of. | part | - | `triggers/rules.py`, `approvals.py` | setpoints.py proposals are wired through manage_triggers; the per-context default posture that would set a policy once is still absent
+| Regulation | Hypothalamus | setpoints: the conditions it should notice on its own. | part | - | `triggers/rules.py`, `approvals.py` | Built-in off-by-default setpoint presets are offered through manage_triggers; a preset still has to be armed by the user and never switches a consent key on
+| Regulation | Pituitary gland | the master gland: the setpoints the hypothalamus has none of. | part | - | `triggers/rules.py`, `approvals.py` | Setpoint proposals are wired through manage_triggers; the per-context default posture that would set a policy once is still absent
 | Regulation | Circadian rhythm | rhythm: knowing what time it is and whether that matters now. | part | - | `senses/timebase.py`, `senses/idle.py`, `triggers/` | the clock is read; nothing is scheduled *because* of the hour
 | Regulation | Kidney | filtration: what gets thrown away rather than kept. | part | - | `skills/power_profile.py`, `cues.py` | cleanup and empty-trash, the only actuators that discard rather than change, moved to the shani-sysadmin app (shani-chronoa-extras), so this body has none of its own - and a body filters continuously rather than when asked
 | Memory and learning | Hippocampus | what it was told, and what it perceived. | built | `memory` | `senses/store.py`, `conversation_store.py`, `local_embed.py` |
 | Memory and learning | Sleep | consolidation: turning a long conversation into something usable. | built | - | `consolidation.py`, `compression.py` |
 | Memory and learning | Synaptic plasticity | learning from how a call went - the outcome, whether it was approved, undone. | built | `brain` | `learning.py`, `tool_tracking.py`, `tool_select.py` |
 | Memory and learning | Thymus | the foundry: producing the cells that do the defending. | part | - | `learning.py`, `tool_tracking.py` | Immune system guards the boundary and that organ is built, but nothing *produces* anything. Learning reorders the tools already allowed by their verdicts, which is immune memory with nowhere to be made; there is no factory, only the record
-| Memory and learning | Endocrine system | slow signals about how things are going: pain and reward. | part | - | `tool_tracking.py`, `cues.py`, `verification.py` | reward.py now supplies the per-outcome number that tool_tracking records; it is advisory only and changes no consent decision
+| Memory and learning | Endocrine system | slow signals about how things are going: pain and reward. | part | - | `tool_tracking.py`, `cues.py`, `verification.py` | a reward signal now supplies the per-outcome number the tool record keeps; it is advisory only and changes no consent decision
 
 ### The gaps, in one place
 
@@ -895,18 +895,18 @@ works and stops short of something specific.
 
 - **Fingertips** - the only sense that leaves the machine by default - it is gated on the Web search switch and the egress layer records it, but no organ owned it until now, and it is the one sense a person would assume is covered by eyes or skin.
 - **Touch** - no raw input events, on purpose - it watches devices, not you.
-- **Vestibular sense** - salience.py scores unattended urgences into a bounded priority queue and reflex.announce applies a DND/rhythm speak/notify/hold policy; percept selection is still by relevance, not by that score.
+- **Vestibular sense** - A salience score ranks unattended urgences into a bounded priority queue and the announcer applies a DND/rhythm speak/notify/hold policy; percept selection is still by relevance, not by that score.
 - **Diaphragm** - the awake/active/asleep cycle now exists for the *model* (on the mode strip, and it reaches SLEEPING), but nothing sleeps the rest of it: the daemon keeps its rules and senses running through every state.
 - **Reticular formation** - salience.policy now decides speak, notify or hold under DND and rhythm, but barge-in is still the only interrupt inside a turn; a held item waits for the next one.
 - **Heart** - a liveness signal exists per subsystem; nothing consumes it yet.
 - **Thermoregulation** - it reads its temperature; it does not act on it unasked.
-- **Hypothalamus** - setpoints.py offers built-in off-by-default presets through manage_triggers; a preset still has to be armed by the user and never switches a consent key on.
-- **Pituitary gland** - setpoints.py proposals are wired through manage_triggers; the per-context default posture that would set a policy once is still absent.
+- **Hypothalamus** - Built-in off-by-default setpoint presets are offered through manage_triggers; a preset still has to be armed by the user and never switches a consent key on.
+- **Pituitary gland** - Setpoint proposals are wired through manage_triggers; the per-context default posture that would set a policy once is still absent.
 - **Brainstem** - the Heart below says 'a liveness signal exists per subsystem; nothing consumes it yet' - this is what would consume it. The daemon's rules and senses survive every state, and the model's own cycle does not govern them.
 - **Circadian rhythm** - the clock is read; nothing is scheduled *because* of the hour.
 - **Thymus** - Immune system guards the boundary and that organ is built, but nothing *produces* anything. Learning reorders the tools already allowed by their verdicts, which is immune memory with nowhere to be made; there is no factory, only the record.
 - **Kidney** - cleanup and empty-trash, the only actuators that discard rather than change, moved to the shani-sysadmin app (shani-chronoa-extras), so this body has none of its own - and a body filters continuously rather than when asked.
-- **Endocrine system** - reward.py now supplies the per-outcome number that tool_tracking records; it is advisory only and changes no consent decision.
+- **Endocrine system** - a reward signal now supplies the per-outcome number the tool record keeps; it is advisory only and changes no consent decision.
 
 ### How to keep this true
 

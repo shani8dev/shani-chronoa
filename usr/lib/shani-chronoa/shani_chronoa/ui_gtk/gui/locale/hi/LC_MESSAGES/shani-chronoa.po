@@ -294,6 +294,9 @@ msgstr "केवल स्थानीय स्थिति। क्लाउ
 msgid "Models"
 msgstr "मॉडल"
 
+msgid "All models"
+msgstr "सभी मॉडल"
+
 msgid "Everything Chronoa can run, what each one costs, and which are already here"
 msgstr "Chronoa जो कुछ चला सकता है, हर एक की कीमत, और कौन से पहले से यहाँ हैं"
 

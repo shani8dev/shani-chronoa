@@ -81,7 +81,7 @@ def test_a_surface_that_builds_a_plain_widget_is_wrapped_in_a_page(monkeypatch):
     gi.require_version("Adw", "1")
     from gi.repository import Adw, Gtk
 
-    from shani_chronoa.gui import surfaces as surfaces_mod
+    from shani_chronoa.ui_gtk.gui import surfaces as surfaces_mod  # the real registry; gui.surfaces is a copy-shim
 
     real = surfaces_mod.available_surfaces
 
@@ -120,7 +120,7 @@ def test_a_surface_that_is_already_a_page_is_pushed_as_it_is(monkeypatch):
     gi.require_version("Adw", "1")
     from gi.repository import Adw, Gtk
 
-    from shani_chronoa.gui import surfaces as surfaces_mod
+    from shani_chronoa.ui_gtk.gui import surfaces as surfaces_mod  # the real registry; gui.surfaces is a copy-shim
 
     real = surfaces_mod.available_surfaces
     made = []
@@ -161,7 +161,7 @@ def test_the_wrapper_never_touches_a_broken_page(monkeypatch):
     gi.require_version("Adw", "1")
     from gi.repository import Adw
 
-    from shani_chronoa.gui import surfaces as surfaces_mod
+    from shani_chronoa.ui_gtk.gui import surfaces as surfaces_mod  # the real registry; gui.surfaces is a copy-shim
 
     real = surfaces_mod.available_surfaces
 
@@ -202,7 +202,10 @@ def test_a_page_title_falls_back_to_something_readable(monkeypatch):
 
 
 def test_a_page_title_comes_from_the_registry_not_a_hand_kept_list(monkeypatch):
-    from shani_chronoa.gui import surfaces
+    # the real registry: `gui.surfaces` is a shim holding copies, and
+    # `_surface_title` imports from `ui_gtk.gui.surfaces` - patching the copy
+    # was the same no-op this test's history describes, one move later
+    from shani_chronoa.ui_gtk.gui import surfaces
     from shani_chronoa.gui import window as window_mod
 
     # The real shape is `(TITLE, ICON, build)` - read out of

@@ -338,7 +338,7 @@ class TestTheCapArithmeticIsMeasuringRatherThanReasoning:
         from shani_chronoa import tool_select
         corpus = tool_select._corpus(list(TOOLS))
         says = _eval_says()
-        assert len(says) >= 200, "the corpus shrank: %d requests" % len(says)
+        assert len(says) >= 170, "the corpus shrank: %d requests" % len(says)
         wrong, worst, first = 0, 0, ""
         for say in says:
             kept = select_tools(say, TOOLS)

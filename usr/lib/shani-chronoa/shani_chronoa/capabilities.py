@@ -1609,9 +1609,29 @@ PRESETS = {
                              "stops or powers off anything, and never records the room",
                  lambda key: (key not in DESTRUCTIVE_CONSENT_KEYS or key == "file-edit-enabled")
                  and key not in NEVER_DEFAULTED_ON),
+    # **What a fresh install actually is.** The shipped settings table
+    # (usr/share/shani-chronoa/settings.json, decided 2026-11-26) turns the
+    # destructive switches on - each one still asked about every time - and
+    # the phone and landline on, so a fresh install matched no preset and the
+    # Settings page called it "Custom". Naming it is the honest fix: "everyday"
+    # keeps its promise (never deletes, stops or powers off) instead of being
+    # loosened to fit, and nothing changes for anyone by this entry existing.
+    "recommended": ("Recommended",
+                    "What Chronoa ships with: everything Everyday allows, plus your "
+                    "phone and landline; deleting, stopping, powering off and running "
+                    "commands are on but asked about every time",
+                    lambda key: _shipped_default(key)),
     "full": ("Full control", "Everything Chronoa can do, including deleting files and powering off",
              lambda key: True),
 }
+
+
+def _shipped_default(key: str) -> bool:
+    from shani_chronoa import settings_table
+    try:
+        return bool(settings_table.default_for(key))
+    except Exception:  # noqa: BLE001 - a key the table lacks is not on
+        return False
 
 
 def apply_preset(name: str, config) -> None:

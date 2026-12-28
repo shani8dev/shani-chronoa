@@ -519,7 +519,9 @@ class TestDestructiveActuatorsOnThePerceptArmPath:
         """
         dead = sorted(_DESTRUCTIVE_ACTUATORS - set(_HANDLER_FNS))
 
-        assert dead == ["power_profile"], (
+        # control_service joined when the service skill moved to sysadmin
+        # (2026-12): a dead entry still refuses, so nothing armable changed.
+        assert dead == ["control_service", "power_profile"], (
             "the dead entries in the destructive set changed - re-decide whether "
             f"each of {dead} should map to a real skill name"
         )

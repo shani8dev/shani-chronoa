@@ -50,7 +50,9 @@ from shani_chronoa.ui_gtk.gui.locale import _
 
 logger = logging.getLogger("shani_chronoa.gui.surfaces.models")
 
-TITLE = _("Models")
+# "All models", not "Models": the Models hub (models_hub) is the sidebar row
+# called Models, with this panel as its second tab - two rows had one name.
+TITLE = _("All models")
 ICON = "preferences-desktop-font-symbolic"
 SECTION = "Thinking"
 SUBTITLE = (_("Everything Chronoa can run, what each one costs, and which are "

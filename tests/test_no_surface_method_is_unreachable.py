@@ -40,8 +40,15 @@ PKG = REPO / "usr" / "lib" / "shani-chronoa" / "shani_chronoa"
 TESTS = REPO / "tests"
 
 
+def _gui(pkg: pathlib.Path) -> pathlib.Path:
+    """The GUI package: ui_gtk/gui/ since the move (gui/ is import shims, no
+    source); a synthetic tree in the controls below still uses gui/."""
+    moved = pkg / "ui_gtk" / "gui"
+    return moved if moved.is_dir() else pkg / "gui"
+
+
 def surface_modules(pkg: pathlib.Path = PKG):
-    surfaces = pkg / "gui" / "surfaces"
+    surfaces = _gui(pkg) / "surfaces"
     if not surfaces.is_dir():
         return []
     return sorted(surfaces.glob("*.py"))
@@ -270,7 +277,7 @@ def gui_modules(pkg: pathlib.Path = PKG):
     double-scanned by two gates that could then disagree. The two populations
     are disjoint by construction rather than by a filter somebody remembers.
     """
-    gui = pkg / "gui"
+    gui = _gui(pkg)
     if not gui.is_dir():
         return []
     return sorted(gui.glob("*.py"))
@@ -376,7 +383,7 @@ def gui_private_functions(pkg: pathlib.Path = PKG):
     had never been scanned, and they hold a dead builder written the same way
     `_tick` was.
     """
-    gui = pkg / "gui"
+    gui = _gui(pkg)
     if not gui.is_dir():
         return []
     paths = sorted(gui.glob("*.py")) + sorted((gui / "surfaces").glob("*.py"))
@@ -396,7 +403,7 @@ def gui_classes(pkg: pathlib.Path = PKG):
     A population no gate covered: only a class's *methods* were ever scanned, so
     a class nothing named read as clean. 121 classes over the two directories.
     """
-    gui = pkg / "gui"
+    gui = _gui(pkg)
     if not gui.is_dir():
         return []
     paths = sorted(gui.glob("*.py")) + sorted((gui / "surfaces").glob("*.py"))
@@ -421,7 +428,7 @@ def gui_vfuncs(pkg: pathlib.Path = PKG):
     them - all six in `charts.py`. That concentration is what makes a bare-name
     rule look like it works.
     """
-    gui = pkg / "gui"
+    gui = _gui(pkg)
     if not gui.is_dir():
         return []
     paths = sorted(gui.glob("*.py")) + sorted((gui / "surfaces").glob("*.py"))

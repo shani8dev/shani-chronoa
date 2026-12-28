@@ -204,27 +204,32 @@ class TestEverySenseHasAConsentKey:
             "the hermetic keyfile store must start in privacy mode, or this "
             "test cannot tell a default-on sense from an overridden one"
         )
-        source = _schema_source(Path(os.environ["GSETTINGS_SCHEMA_DIR"]))
-        assert source is not None, "no gschemas.compiled - see TestGschemaConsentSurface"
-        compiled = source.lookup("org.shani.chronoa", True)
-        # When/Then: the runtime agrees with the schema. Derived from the
-        # schema rather than hardcoded, so a new consent key cannot smuggle in
-        # a sense that perceives on a default install.
+        # When/Then: the runtime agrees with the shipped settings table - the
+        # defaults since 2026-11-26; the GSettings schema is not packaged and
+        # still carries the old ones. Derived from the table rather than
+        # hardcoded, so a new consent key cannot smuggle in a sense that
+        # perceives on a default install.
+        from shani_chronoa import settings_table
         disagreements: "list[str]" = []
         for name in sorted(registry):
             key = _consent_key(name)
-            if not compiled.has_key(key):
+            if key not in settings_table.KEYS:
                 continue
-            declared = compiled.get_key(key).get_default_value().get_boolean()
+            declared = bool(settings_table.default_for(key))
+            # privacy mode (set on above) refuses the networked senses whatever
+            # their switch says - the "checked here" half of sense_allowed()
+            from shani_chronoa.config import _NETWORKED_SENSES
+            if name in _NETWORKED_SENSES:
+                declared = False
             if chronoa_config.sense_allowed(name) is not declared:
                 disagreements.append(
                     f"{name}: {key} defaults to {str(declared).lower()} in the "
-                    f"schema but sense_allowed() returned "
+                    f"table but sense_allowed() returned "
                     f"{str(chronoa_config.sense_allowed(name)).lower()}"
                 )
         assert disagreements == [], (
             "the running app's consent verdict disagrees with the shipped "
-            "schema defaults:\n" + "\n".join(f"  - {d}" for d in disagreements)
+            "table defaults:\n" + "\n".join(f"  - {d}" for d in disagreements)
         )
 
     def test_setting_a_senses_consent_key_actually_grants_that_sense(

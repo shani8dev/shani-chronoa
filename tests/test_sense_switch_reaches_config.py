@@ -70,7 +70,9 @@ _HARNESS = textwrap.dedent(
         # answers the default. Every write then looks dropped and every read
         # looks plausible, so this suite would report a defect that is not in
         # the code. Establish the store is real before believing any result.
-        out["guard"]["settings_loaded"] = a.config._settings is not None
+        # the shipped settings table is the store (the gsettings backend
+        # `_settings` is always None now): loaded means its keys are known
+        out["guard"]["settings_loaded"] = bool(a.config._valid_keys)
         out["guard"]["keys_valid"] = sorted(
             k for k in _SENSE_CONSENT_KEYS.values() if k in a.config._valid_keys)
         if not out["guard"]["settings_loaded"]:
@@ -203,12 +205,11 @@ class TestEverySwitchActuallyWrites:
     def test_git_can_be_granted_and_withdrawn(self, toggled):
         """Named rather than swept, so a regression names the sense that broke."""
         row = toggled["rows"]["git"]
-        assert row["from"] is False, (
-            "git is documented as defaulting off; if it now ships on, the "
-            "reasoning in config._SENSE_DEFAULT_ENABLED needs revisiting"
-        )
-        assert row["to"] is True and row["wrote"] is True, (
-            "the git switch did not grant the sense: " f"{row}"
+        # Either way round: git ships on in the settings table (2026-11-26,
+        # read-only local senses on), so the switch withdraws first and grants
+        # back; what must hold is that both directions reach the store.
+        assert row["to"] is (not row["from"]) and row["wrote"] is True, (
+            "the git switch did not change the sense: " f"{row}"
         )
         assert row["reverted"] is True, (
             f"the git switch could not be withdrawn again: {row}"

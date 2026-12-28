@@ -59,10 +59,10 @@ class TestThePaletteOffersTheCapabilities:
         schemas, _handlers = skills.discover_skills()
         entries = window.palette_entries()
         offered = {e.title for e in entries if e.group == "Skills"}
-        assert len(schemas) > 200, (
+        assert len(schemas) > 180, (  # 190 after the sysadmin split (2026-12)
             f"the registry holds {len(schemas)} schemas, so this test is not "
             f"measuring the palette any more")
-        assert len(offered) > 200, (
+        assert len(offered) > 180, (
             f"the palette offers {len(offered)} capabilities out of "
             f"{len(schemas)} - the skills are still not in it")
 

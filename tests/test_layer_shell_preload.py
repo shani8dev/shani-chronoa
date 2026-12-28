@@ -36,7 +36,13 @@ LAUNCHERS = ("shani-chronoa", "shani-chronoa-overlay")
 
 
 def _launcher(name: str) -> str:
-    return (ROOT / "usr" / "bin" / name).read_text(encoding="utf-8")
+    """The launcher's text - or, for one that hands off to `ui_gtk.main` (the
+    GTK client since the ui_gtk move), that function's module, which is where
+    the preload and the package import now sit."""
+    text = (ROOT / "usr" / "bin" / name).read_text(encoding="utf-8")
+    if "from shani_chronoa.ui_gtk import main" in text:
+        return (ROOT / "usr/lib/shani-chronoa/shani_chronoa/ui_gtk/__init__.py").read_text(encoding="utf-8")
+    return text
 
 
 def _launcher_preloads(source: str) -> bool:
@@ -296,7 +302,7 @@ def test_the_launcher_preloads_before_it_imports_the_package(launcher):
     assert _launcher_preloads(source), f"{launcher} does not call the helper"
 
     preload_at = source.index("preload_layer_shell()")
-    for module in ("shani_chronoa.app", "shani_chronoa.automation_overlay"):
+    for module in ("shani_chronoa.ui_gtk.app", "shani_chronoa.app", "shani_chronoa.automation_overlay"):
         if module in source:
             assert preload_at < source.index(f"from {module} import"), (
                 f"{launcher} re-execs after importing {module}, so the loader "

@@ -117,6 +117,15 @@ def granted(tmp_path, monkeypatch):
         "a refusal rather than the thing under test")
     tools.clear_replays()
     _isolate(monkeypatch, tools)
+    # A destructive tool is asked about every time, switch on or not
+    # (tools.py, approval_step), so the person says "Allow this once" to each.
+    from shani_chronoa import ask_bridge, permissions
+
+    def allow_once(_question, _options):
+        done, reply = ask_bridge.make_event()
+        reply(permissions.ALLOW_ONCE_CHOICE)
+        return done
+    monkeypatch.setattr(ask_bridge, "_presenter", allow_once)
     yield tools
     tools.clear_replays()
     tools._REACTIONS.reset()
@@ -131,6 +140,12 @@ def shut(tmp_path, monkeypatch):
     monkeypatch.setenv("GSETTINGS_BACKEND", "keyfile")
     monkeypatch.setenv("GSETTINGS_SCHEMA_DIR", str(backend))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(backend))
+    # the settings files are the store now (the switch ships on): the person's
+    # layer is where "off" lives, for this process and the child alike
+    import json
+    (backend / "shani-chronoa").mkdir(parents=True, exist_ok=True)
+    (backend / "shani-chronoa" / "settings.json").write_text(
+        json.dumps({"file-delete-enabled": False, "_migrated": True}))
     from shani_chronoa import config as config_mod, tools
     assert config_mod.ChronoaConfig().get_bool("file-delete-enabled", False) is False
     tools.clear_replays()
@@ -227,8 +242,9 @@ class TestWhatIsNeverReplayed:
         keep.write_text("keep\n", encoding="utf-8")
         result = shut.execute_tool_outcome("delete_file", {"path": str(keep)})
         assert keep.exists(), "the probe granted permission it meant to withhold"
-        assert "Refusing" in result.text
-        assert result.ran and result.verdict.value != "verified"
+        # the skill's own "Refusing", or the dispatcher's refusal when nobody can be asked
+        assert "Refusing" in result.text or "nothing was done" in result.text, result.text
+        assert result.verdict.value != "verified"   # refused by the skill (ran) or before it
         assert len(shut._REPLAYS) == 0, (
             "a refusal was cached, so a retry after the permission is granted "
             f"would be answered with stale bad news: {list(shut._REPLAYS)}")

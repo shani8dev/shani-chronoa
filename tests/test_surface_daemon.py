@@ -294,12 +294,17 @@ class TestTheToggle:
         a write that had never been attempted.
         """
         chronoa_config.set("background-mode-enabled", "false")
-        store = Path(os.environ["XDG_CONFIG_HOME"]) / "glib-2.0" / "settings" / "keyfile"
+        # the person's layer of the settings files is the store now
+        store = Path(os.environ["XDG_CONFIG_HOME"]) / "shani-chronoa" / "settings.json"
         switch = _switches(daemon.build(_app(chronoa_config)))[0]
         switch.set_active(True)
         assert chronoa_config.get_bool("background-mode-enabled", False) is True
         assert store.is_file(), f"nothing was written at {store}"
-        assert "background-mode-enabled" in store.read_text(encoding="utf-8")
+        # back on is the shipped default, which the store keeps by dropping
+        # the "false" it held rather than writing "true" over it
+        import json
+        assert json.loads(store.read_text(encoding="utf-8")).get(
+            "background-mode-enabled", True) is True
         assert str(tmp_path) in str(store)
 
 

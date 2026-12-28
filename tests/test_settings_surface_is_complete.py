@@ -28,7 +28,7 @@ sys.path.insert(0, "usr/lib/shani-chronoa")
 from shani_chronoa.config import _SENSE_CONSENT_KEYS  # noqa: E402
 
 SCHEMA = pathlib.Path("usr/share/glib-2.0/schemas/org.shani.chronoa.gschema.xml")
-SETTINGS = pathlib.Path("usr/lib/shani-chronoa/shani_chronoa/settings_window")
+SETTINGS = pathlib.Path("usr/lib/shani-chronoa/shani_chronoa/ui_gtk/settings_window")
 
 # Keys the window controls through a GAction, an entry row, or a generated
 # sense switch. Kept as a declared list because the binding is indirect: a

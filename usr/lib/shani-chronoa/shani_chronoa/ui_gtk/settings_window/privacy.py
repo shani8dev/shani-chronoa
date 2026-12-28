@@ -55,7 +55,7 @@ class PrivacyPage:
             r.set_subtitle(capabilities.PRESETS[names[index]][1] + " - reopen Settings to see each switch")
         row.connect("notify::selected", changed)
         group.add(row)
-        group._needle_extra.append((row, "permission preset what chronoa may change chat everyday full control"))
+        group._needle_extra.append((row, "permission preset what chronoa may change chat everyday recommended full control"))
 
     def _mode_row(self, group) -> None:
         """The dispatch posture in named terms (T2.6): a session that never asks

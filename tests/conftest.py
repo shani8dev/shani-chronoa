@@ -142,11 +142,25 @@ def _nothing_granted(xdg: Path) -> None:
                       / "usr/share/glib-2.0/schemas/org.shani.chronoa.gschema.xml")
     baseline = {k.get("name"): (k.findtext("default") or "").strip() == "true"
                 for k in schema.getroot().iter("key") if k.get("type") == "b"}
-    off = {key: baseline[key] for key, row in table.items()
-           if key in baseline and row.get("type") == "b"
+    # A key the gschema never had takes the old code's own default: the senses
+    # in _SENSE_DEFAULT_ENABLED on, everything else off.
+    from shani_chronoa.config import _SENSE_DEFAULT_ENABLED
+
+    def old_default(key: str) -> bool:
+        if key in baseline:
+            return baseline[key]
+        return key.endswith("-sense-enabled") and \
+            key[: -len("-sense-enabled")] in _SENSE_DEFAULT_ENABLED
+
+    off = {key: old_default(key) for key, row in table.items()
+           if row.get("type") == "b"
            and (row.get("consent") or key.endswith("-sense-enabled"))}
     target = xdg / "shani-chronoa" / "settings.json"
     target.parent.mkdir(parents=True, exist_ok=True)
+    # Marked migrated: a hermetic test has no GSettings history to copy, and
+    # GSettings' backend is process-wide - an earlier test's leaked into this
+    # one's first-start migration and turned `capture` on (2026-12-28).
+    off["_migrated"] = True
     target.write_text(json.dumps(off), encoding="utf-8")
 
 

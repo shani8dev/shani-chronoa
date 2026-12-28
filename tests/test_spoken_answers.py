@@ -80,5 +80,7 @@ class TestTheTranscriptAnswersAnOpenQuestion:
         stubbed_app.window.take_attachments.return_value = ([], "")
         stubbed_app._submit = MagicMock()
         stubbed_app._on_transcribed("what is two plus two")
-        stubbed_app._submit.assert_called_once_with("what is two plus two")
+        stubbed_app._submit.assert_called_once()
+        # the transcript is the turn; the speaker id rides along as a keyword
+        assert stubbed_app._submit.call_args.args == ("what is two plus two",)
         assert stubbed_app._voice_turn is True

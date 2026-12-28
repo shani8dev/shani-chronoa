@@ -102,7 +102,7 @@ def _recall(select):
 
 class TestTheSelectorOffersTheRightTool:
     def test_the_corpus_is_the_size_this_file_claims(self):
-        assert len(_scored()) >= 200, len(_scored())
+        assert len(_scored()) >= 165, len(_scored())   # 170 since 2f639ad dropped the moved-tool cases
 
     def test_recall_is_at_least_the_floor(self):
         hits, total = _recall(_offered)
@@ -130,7 +130,7 @@ class TestTheSelectorOffersTheRightTool:
         happen to want a core tool, and this file would be reporting coverage
         it never measured."""
         hits, total = _recall(lambda say: [])
-        assert hits == 0 and total > 200
+        assert hits == 0 and total > 165
 
 
 class TestWhatTheMissesActuallyAre:
@@ -331,8 +331,8 @@ class TestTheCoreFloorIsPricedNotWaste:
         # synonym table that starts matching more schemas should change the
         # numerator, and a test that had frozen the count would call that a
         # regression when it is the thing working.
-        assert zero == 535, (
-            f"{zero} schemas score no word match, against 535 measured - the "
+        assert zero == 422, (   # 535 before 2f639ad dropped the 45 moved-tool cases
+            f"{zero} schemas score no word match, against 422 measured - the "
             f"size of the floor has moved again, so re-derive the 40% claim")
         assert 0.35 < zero / offered < 0.45, (
             f"{zero}/{offered} = {100*zero/offered:.0f}% of the offered budget "
@@ -364,11 +364,11 @@ class TestTheCoreFloorIsPricedNotWaste:
         # corpus rows; the ~40% ratio did not move. The direction still
         # matters: `ask_user` is the one a synonym match removes from a vague
         # request.
-        assert who["get_datetime"] == 206 and who["ask_user"] == 171 \
-            and who["web_search"] == 157, (
+        assert who["get_datetime"] == 163 and who["ask_user"] == 136 \
+            and who["web_search"] == 122, (
             f"per-tool counts {{get_datetime: {who['get_datetime']}, "
             f"ask_user: {who['ask_user']}, web_search: {who['web_search']}}} "
-            f"against 206 / 171 / 157 measured - re-derive before quoting")
+            f"against 163 / 136 / 122 measured (after 2f639ad) - re-derive before quoting")
 
     def test_conditional_core_is_refused_by_the_measurement_not_by_taste(self):
         """The refusal is recorded so nobody re-litigates it from the budget.

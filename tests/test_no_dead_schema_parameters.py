@@ -74,6 +74,10 @@ def read_identifiers(source: str) -> "set[str]":
     def add(node) -> None:
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             found.add(node.value)
+        elif isinstance(node, ast.IfExp):
+            # args.get("output" if action == "create" else "path")
+            add(node.body)
+            add(node.orelse)
 
     for node in ast.walk(tree):
         if id(node) in docstrings:
@@ -161,11 +165,16 @@ class TestEveryAdvertisedParameterIsRead:
                 _engine_match = _re.search(
                     r'_engine\s*=\s*_link\.module\("([^"]+)"\)', source)
                 if _engine_match:
-                    _engine_name = _engine_match.group(1)
-                    _engine_path = (path.resolve().parents[6] / "shani-link"
-                                    / "shani_link" / (_engine_name + ".py"))
-                    # parents[4]: usr/lib/shani-chronoa/shani_chronoa/skills -> ... -> repo root
-                    if _engine_path.is_file():
+                    # Wherever `_link` finds it: the engines moved from
+                    # shani-link to chrono-services, and a path guessed here
+                    # went on pointing at the old home.
+                    from shani_chronoa import _link
+                    try:
+                        _engine_path = Path(
+                            _link.module(_engine_match.group(1)).__file__)
+                    except Exception:  # noqa: BLE001 - not installed: unread
+                        _engine_path = None
+                    if _engine_path is not None and _engine_path.is_file():
                         source += "\n" + _engine_path.read_text(errors="replace")
                 read = read_identifiers(source)
             for prop in properties:

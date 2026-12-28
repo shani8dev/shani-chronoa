@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import ast
 import re
+import sys
 import time
 import types
 from pathlib import Path
@@ -61,7 +62,8 @@ Adw.init()
 from shani_chronoa.gui import surfaces as registry  # noqa: E402
 from shani_chronoa.gui.surfaces import common, workbench  # noqa: E402
 
-REGISTRY_SOURCE = Path(registry.__file__).resolve()
+# the gui.surfaces package is a shim since the ui_gtk move; read the real one
+REGISTRY_SOURCE = Path(sys.modules[workbench.__name__.rsplit(".", 1)[0]].__file__).resolve()
 
 #: Candidates for the two kinds of command the scaffold tests need, most
 #: specific first. A machine whose man pages lack all of them skips.

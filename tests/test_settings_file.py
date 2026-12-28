@@ -6,6 +6,9 @@ import json
 
 import pytest
 
+# the layers themselves are the subject: no baseline person layer underneath
+pytestmark = pytest.mark.shipped_defaults
+
 from shani_chronoa import settings_file, settings_table
 
 

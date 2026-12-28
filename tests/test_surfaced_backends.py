@@ -52,7 +52,14 @@ def test_the_connections_panel_names_both_binaries_and_a_valid_client_config():
     from shani_chronoa.gui.surfaces import connections
     page = connections.build(_App("telegram"))
     said = _texts(page)
-    assert "shani-chronoa-mcp" in said and "shani-chronoa-bridge" in said, said
+    import importlib.util
+    if importlib.util.find_spec("mcp") is None:
+        # without the server's own package the panel says it cannot run here
+        # rather than naming a binary that would fail at once
+        assert "cannot run here yet" in said and "'mcp' Python package" in said, said
+    else:
+        assert "shani-chronoa-mcp" in said, said
+    assert "shani-chronoa-bridge" in said, said
     assert "Chronoa is accepting it" in said          # telegram is in gateways
     assert "add 'whatsapp' to Gateways" in said       # whatsapp is not
     config = json.loads(connections.mcp_client_config("/usr/bin/shani-chronoa-mcp"))
@@ -122,7 +129,20 @@ def _arm(view, timeout=30):
     return view._form_result.get_text()
 
 
-def test_the_triggers_panel_arms_a_rule_through_the_chat_skill(gsettings_env):
+@pytest.fixture
+def says_allow_once(monkeypatch):
+    """`manage_triggers` is asked about every time (tools.approval_step): the
+    person who pressed Arm answers "Allow this once"."""
+    from shani_chronoa import ask_bridge, permissions
+
+    def allow_once(_question, _options):
+        done, reply = ask_bridge.make_event()
+        reply(permissions.ALLOW_ONCE_CHOICE)
+        return done
+    monkeypatch.setattr(ask_bridge, "_presenter", allow_once)
+
+
+def test_the_triggers_panel_arms_a_rule_through_the_chat_skill(gsettings_env, monkeypatch):
     """The panel could delete a rule and not make one. The form goes through
     `manage_triggers` - consent, validation, destructive refusal and all."""
     from shani_chronoa.config import ChronoaConfig
@@ -137,8 +157,18 @@ def test_the_triggers_panel_arms_a_rule_through_the_chat_skill(gsettings_env):
     assert "not valid JSON" in _arm(view)
 
     view._form_args.set_text('{"summary": "on battery"}')
-    assert "turned off" in _arm(view), "armed without the consent key"
+    # switch off and nobody here to ask: refused
+    refused = _arm(view)
+    assert "turned off" in refused or "not permitted" in refused, "armed without the consent key"
 
+    # switch on, and the person who pressed Arm answers the per-action question
+    from shani_chronoa import ask_bridge, permissions
+
+    def allow_once(_question, _options):
+        done, reply = ask_bridge.make_event()
+        reply(permissions.ALLOW_ONCE_CHOICE)
+        return done
+    monkeypatch.setattr(ask_bridge, "_presenter", allow_once)
     ChronoaConfig().set("trigger-control-enabled", "true")
     said = _arm(view)
     assert said.startswith("Armed 'battery-note'"), said
@@ -150,7 +180,7 @@ def test_the_triggers_panel_arms_a_rule_through_the_chat_skill(gsettings_env):
     assert "destructive" in _arm(view)
 
 
-def test_the_form_arms_an_event_rule_too(gsettings_env):
+def test_the_form_arms_an_event_rule_too(gsettings_env, says_allow_once):
     """Eighteen event types could only be armed from chat; the form had senses only."""
     from shani_chronoa.config import ChronoaConfig
     from shani_chronoa.gui.surfaces import triggers

@@ -303,7 +303,9 @@ class SidebarPage(Adw.NavigationPage):
             body.append(group)
             groups[section] = group
             for name, title, icon in entries:
-                row = Adw.ActionRow(title=title)
+                # titles are plain text: "Privacy & permissions" parsed as
+                # markup failed ("Entity did not end with a semicolon")
+                row = Adw.ActionRow(title=title, use_markup=False)
                 row.set_title_lines(SIDEBAR_TITLE_LINES)
                 # `sidebar-row` so the `selected` rule above is scoped to this
                 # list. `selected` is a libadwaita class name that a

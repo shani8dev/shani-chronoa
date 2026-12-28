@@ -88,7 +88,7 @@ def applied_classes(root=None):
     """Every class name passed to `add_css_class`/`remove_css_class`, or to a
     `class_`/`css_class` keyword, anywhere under `root`. Maps name -> the sites."""
     out = {}
-    for path in sorted((root or (PKG / "gui")).rglob("*.py")):
+    for path in sorted((root or (PKG / "ui_gtk" / "gui")).rglob("*.py")):
         try:
             tree = ast.parse(path.read_text())
         except SyntaxError:

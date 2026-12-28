@@ -62,9 +62,32 @@ def fake(bindir: Path, name: str, body: str) -> Path:
 
 
 def hide(bindir: Path, *names: str):
-    """Shadow a real binary with one that does not exist, for 'not installed'."""
-    for name in names:
-        fake(bindir, name, "exit 127\n").unlink()
+    """Take binaries off PATH, for 'not installed'.
+
+    This used to write a fake and unlink it, which hid nothing: lookup fell
+    through to the real one, so on any machine with btrfs-progs installed the
+    "not installed" branch was never reached. Every PATH folder holding a
+    hidden name is replaced by a mirror of symlinks without it, so in-process
+    `shutil.which` and child processes agree. The `bindir` fixture set PATH
+    through monkeypatch, which puts the original back afterwards.
+    """
+    hidden = set(names)
+    folders = []
+    for i, entry in enumerate(os.environ.get("PATH", "").split(os.pathsep)):
+        folder = Path(entry) if entry else None
+        if folder is None or folder == bindir or not folder.is_dir() or \
+                not any((folder / n).exists() for n in hidden):
+            folders.append(entry)
+            continue
+        mirror = bindir.parent / f"path-mirror-{i}"
+        mirror.mkdir(exist_ok=True)
+        for item in folder.iterdir():
+            if item.name not in hidden and not (mirror / item.name).exists():
+                (mirror / item.name).symlink_to(item)
+        folders.append(str(mirror))
+    os.environ["PATH"] = os.pathsep.join(folders)
+    import shutil
+    assert all(shutil.which(n) is None for n in hidden), "hide() did not hide"
 
 
 #: keyfile backends, **by path**. See `_consent_settings` for why.

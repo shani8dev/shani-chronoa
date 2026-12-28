@@ -118,8 +118,13 @@ def invalidate() -> None:
 
 def values() -> dict:
     """The merged layers, rebuilt when a watched file changes."""
+    # Keyed on where the layers live as well: a process whose config home
+    # changes (a test pointing XDG_CONFIG_HOME at a fresh directory, a session
+    # restarted under another user's environment) must not keep answering
+    # from the old files until a file monitor happens to fire.
+    where = (str(user_path()), str(vendor_dir()), str(admin_dir()))
     with _cache_lock:
-        if "values" in _cache:
+        if "values" in _cache and _cache.get("where") == where:
             return dict(_cache["values"])
     table = _table()
     merged = dict(table.DEFAULTS)
@@ -132,6 +137,7 @@ def values() -> dict:
         merged[key] = _coerce(key, value, merged[key])
     with _cache_lock:
         _cache["values"] = merged
+        _cache["where"] = where
     return dict(merged)
 
 

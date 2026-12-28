@@ -518,7 +518,7 @@ class TestTheAudioFeedsReachTheMascot:
         import ast
 
         source = (ROOT / "usr" / "lib" / "shani-chronoa" / "shani_chronoa"
-                  / "app" / "voice.py")
+                  / "ui_gtk" / "app" / "voice.py")
         tree = ast.parse(source.read_text())
         callers = [node for node in ast.walk(tree)
                    if isinstance(node, ast.Call)
