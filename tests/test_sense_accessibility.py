@@ -91,6 +91,8 @@ class TestItFailsClosed:
         present and the key is not - because either alone is satisfiable by a
         sentence that names both things at once.
         """
+        from shani_chronoa.config import ChronoaConfig
+        ChronoaConfig().set("accessibility-sense-enabled", "false")  # ships on
         said = A._run({})
         assert "Screen text (accessibility)" in said, said
         assert "accessibility-sense-enabled" not in said, said

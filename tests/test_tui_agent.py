@@ -1,5 +1,7 @@
 """The terminal client's transport against the real stand-in Agent."""
 
+import time
+
 import pytest
 
 from shani_chronoa.tui.agent import AgentClient, EngineUnavailable
@@ -14,6 +16,18 @@ def bus():
         yield instance
     finally:
         instance.close()
+
+
+def _until(client, events, kind, seconds=30.0):
+    """Tick until an event of `kind` arrives - or fail, rather than spin until
+    CI's six-hour job limit (2026-12-24: the run hung here at 89%)."""
+    deadline = time.monotonic() + seconds
+    while not any(e.get("event") == kind for e in events):
+        assert time.monotonic() < deadline, (
+            f"no {kind!r} event in {seconds:.0f}s; got {[e.get('event') for e in events]}")
+        client.tick()
+        events.extend(client.drain())
+    return events
 
 
 def _client(bus):
@@ -38,16 +52,11 @@ def test_client_calls_turn_receives_events_and_approves(bus):
     try:
         turn = client.turn("hello")
         assert turn.startswith("turn-")
-        deadline_events = []
-        while not any(e.get("event") == "approval" for e in deadline_events):
-            client.tick()
-            deadline_events = client.drain()
+        deadline_events = _until(client, [], "approval")
         approval = next(e for e in deadline_events if e.get("event") == "approval")
         assert approval["options"] == ["Allow this once", "Deny"]
         assert client.approve(approval["id"], "Allow this once") is True
-        while not any(e.get("event") == "done" for e in deadline_events):
-            client.tick()
-            deadline_events.extend(client.drain())
+        _until(client, deadline_events, "done")
         assert "Approved with Allow this once." in "".join(
             e.get("text", "") for e in deadline_events if e.get("event") == "reply"
         )
