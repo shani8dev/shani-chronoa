@@ -142,7 +142,10 @@ def _wait_for_window(before, info, label: str) -> str:
     except Exception:  # noqa: BLE001
         return ""
     app_id = (info.get_id() or "").removesuffix(".desktop").lower() if hasattr(info, "get_id") else ""
-    wanted = {app_id, label.lower()}
+    # without the empty string: an app with no id put "" in here, and every
+    # window with an empty app_id or class matched it - a new window of any
+    # other program was reported as this app's (measured 2026-12-28)
+    wanted = {x for x in (app_id, label.lower()) if x}
     end = time.monotonic() + WINDOW_WAIT_SECONDS
     while time.monotonic() < end:
         try:
@@ -150,7 +153,7 @@ def _wait_for_window(before, info, label: str) -> str:
         except Exception:  # noqa: BLE001
             return ""
         for w in windows:
-            fields = {str(getattr(w, k, "") or "").lower() for k in ("app_id", "wm_class", "title")}
+            fields = {str(getattr(w, k, "") or "").lower() for k in ("app_id", "wm_class", "title")} - {""}
             if str(w.id) not in before and (fields & wanted or any(
                     label.lower() in f or (app_id and app_id in f) for f in fields)):
                 return str(getattr(w, "title", "") or label)

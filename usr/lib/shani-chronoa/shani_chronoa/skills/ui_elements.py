@@ -100,6 +100,12 @@ def _atspi():
         from gi.repository import Atspi
     except (ImportError, ValueError) as exc:
         raise UIError("the accessibility library (at-spi2-core) is not available") from exc
+    # libatspi aborts the process without a bus it can reach (a11y_bus)
+    from shani_chronoa import a11y_bus
+    try:
+        a11y_bus.ensure()
+    except a11y_bus.Unavailable as exc:
+        raise UIError(f"the accessibility bus is not running ({exc})") from exc
     return Atspi
 
 

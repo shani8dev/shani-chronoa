@@ -139,59 +139,14 @@ def _bounded(work, *args):
 
 
 def _bus_reachable() -> None:
-    """Raise `_Unavailable` unless there is an accessibility bus to connect to.
+    """Raise `_Unavailable` unless libatspi can be used without aborting the
+    process (`shani_chronoa.a11y_bus`, where the measurements are)."""
+    from shani_chronoa import a11y_bus
 
-    libatspi does not fail when it cannot connect: it calls g_error ("AT-SPI:
-    Couldn't connect to accessibility bus") and the whole process aborts - the
-    assistant, not just this sense. Measured 2026-12-24: on a CI runner with no
-    session bus, Python died with "Fatal Python error: Aborted" in
-    Atspi.get_desktop.
-
-    So connect the way libatspi will, first, with calls that fail as
-    exceptions: the session bus address worked out from the environment *now*
-    (Gio.bus_get_sync hands back a connection cached from an earlier
-    environment, which passed this check and then libatspi aborted anyway),
-    org.a11y.Bus's answer on it, and a connection to that address itself.
-    """
-    from gi.repository import Gio, GLib
-
-    timeout_ms = int(_TIMEOUT_SECONDS * 1000)
-    client = (Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT
-              | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION)
-
-    def connects(address: str) -> bool:
-        try:
-            Gio.DBusConnection.new_for_address_sync(address, client, None, None).close_sync(None)
-            return True
-        except Exception:  # noqa: BLE001
-            return False
-
-    def discovered() -> str:
-        session = Gio.DBusConnection.new_for_address_sync(
-            Gio.dbus_address_get_for_bus_sync(Gio.BusType.SESSION, None), client, None, None)
-        try:
-            reply = session.call_sync(
-                "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress",
-                None, GLib.VariantType.new("(s)"), Gio.DBusCallFlags.NONE, timeout_ms, None)
-        finally:
-            session.close_sync(None)
-        return reply.unpack()[0]
-
-    exported = os.environ.get("AT_SPI_BUS_ADDRESS", "")
-    if exported and connects(exported):
-        return
     try:
-        address = discovered()
-    except Exception as exc:  # noqa: BLE001 - every failure means "no bus"
-        raise _Unavailable(
-            f"there is no accessibility bus to ask ({exc}); is at-spi-bus-launcher running?"
-        ) from exc
-    if not address or not connects(address):
-        raise _Unavailable("the accessibility bus did not accept a connection")
-    # libatspi reads this before anything else. Without it, it asks its own
-    # cached session connection, which can be one whose bus is gone (a test's
-    # private bus, a restarted session) - and that ends in the same abort.
-    os.environ["AT_SPI_BUS_ADDRESS"] = address
+        a11y_bus.ensure(_TIMEOUT_SECONDS)
+    except a11y_bus.Unavailable as exc:
+        raise _Unavailable(str(exc)) from exc
 
 
 def _desktop():

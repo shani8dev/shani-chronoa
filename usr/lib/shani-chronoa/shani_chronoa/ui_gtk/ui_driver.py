@@ -827,16 +827,11 @@ def _a11y_bus_available() -> bool:
     D-Bus rather than guessing a socket path is what this module already
     does everywhere else (`_a11y_env`).
     """
-    try:
-        from gi.repository import Gio
+    from shani_chronoa import a11y_bus
 
-        conn = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-        reply = conn.call_sync(
-            "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress",
-            None, None, Gio.DBusCallFlags.NONE, 2000, None)
-        return bool(reply.unpack()[0])
-    except Exception:  # noqa: BLE001 - no session bus, or no a11y name on it
-        return False
+    # the shared check (a11y_bus): asking GetAddress on Gio's cached session
+    # connection passed while libatspi aborted on the bus that had gone
+    return a11y_bus.reachable()
 
 
 def _a11y_init() -> bool:

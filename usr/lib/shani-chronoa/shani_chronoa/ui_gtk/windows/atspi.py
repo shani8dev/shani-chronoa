@@ -44,6 +44,8 @@ def _atspi():
 def _frames():
     """(id, app_name, frame) for every top-level frame on the bus."""
     Atspi = _atspi()
+    if not _bus_answers():
+        raise WindowError("the accessibility bus is not running, so the windows cannot be listed")
     desktop = Atspi.get_desktop(0)
     for i in range(desktop.get_child_count()):
         app = desktop.get_child_at_index(i)
@@ -78,29 +80,14 @@ def _actions(frame) -> dict:
 
 
 def _bus_answers() -> bool:
-    """Whether a session bus is there and the accessibility bus answers on it.
+    """Whether libatspi can be used without aborting the process
+    (`shani_chronoa.a11y_bus`). Asked at every walk, not only when the backend
+    is chosen: a bus that was there then can be gone now, and the walk is
+    where libatspi aborts (measured 2026-12-28, `open_application` listing
+    windows after a test's private bus had closed)."""
+    from shani_chronoa import a11y_bus
 
-    **Asked before libatspi is touched**, because libatspi does not fail
-    without them - it aborts the process (`Atspi.init` -> abort, measured
-    2026-10-15: `tests/test_input_skills.py` died mid-run, taking the whole
-    pytest process with it). In the app that would be Chronoa itself.
-    """
-    try:
-        from gi.repository import Gio, GLib
-        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-        address = bus.call_sync("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress",
-                                None, GLib.VariantType.new("(s)"), Gio.DBusCallFlags.NONE,
-                                2000, None).unpack()[0]
-        # The address answering is not enough: libatspi aborted with "Couldn't
-        # connect to accessibility bus" after GetAddress had replied. Connecting
-        # to it is the step that aborts, so that is what is asked.
-        conn = Gio.DBusConnection.new_for_address_sync(
-            address, Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT
-            | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
-        conn.close_sync(None)
-        return True
-    except Exception:  # noqa: BLE001 - no bus, no a11y bus: either way, not usable
-        return False
+    return a11y_bus.reachable()
 
 
 def available(why_not_better: str = "") -> Tuple[Optional[Backend], str]:

@@ -79,6 +79,11 @@ def test_an_app_that_dies_at_once_is_not_reported_as_opened(monkeypatch):
     monkeypatch.setattr(oa, "DesktopAppInfo", type(fake))  # isinstance(...) -> True for the fake
     fake.launch_uris_as_manager_with_fds = lambda *a: (a[5](None, 999_999_999), True)[1]
     monkeypatch.setattr(oa, "ALIVE_SECONDS", 0.01)
+    # no windows, before or after: on a machine with a desktop the real window
+    # list (over its accessibility bus) holds the person's own windows, and the
+    # skill took one of them for the broken app's - and on a runner whose bus
+    # had gone, listing them aborted the process
+    monkeypatch.setattr(oa, "_window_ids", lambda: set())
     assert "exited straight away" in oa._run({"name": "broken"})
 
 
