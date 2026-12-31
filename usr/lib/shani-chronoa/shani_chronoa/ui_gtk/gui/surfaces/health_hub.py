@@ -19,6 +19,9 @@ ICON = "battery-good-symbolic"
 SECTION = "Health and trust"
 SUBTITLE = _('Whether Chronoa can see and drive this desktop, what the machine is reporting, and what it left running.')
 
+#: Built when opened, not in the background pass after start-up: it embeds
+#: Diagnostics, whose probes take seconds and include a screen capture.
+PREBUILD = False
 
 
 def build(app: Any):

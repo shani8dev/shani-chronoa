@@ -39,6 +39,10 @@ from shani_chronoa.gui import commands as slash  # noqa: E402
 
 _ACTIVATE_MS = 150
 _PROBE_MS = 500
+#: How long the window may go without finishing a step. **Counted from the last
+#: step, not from the start**: a fixed 20 s for the whole run was spent by a
+#: slow CI runner building the window, and four good steps read as one.
+_STALL_MS = 60000
 
 
 def _in_a_live_window(steps, monkeypatch):
@@ -55,6 +59,21 @@ def _in_a_live_window(steps, monkeypatch):
     app.hold()
     results, box, cursor = [], {}, {"i": 0}
 
+    def _stalled():
+        cursor["stall"] = 0
+        app.quit()
+        return False
+
+    def _rearm():
+        if cursor.get("stall"):
+            GLib.source_remove(cursor["stall"])
+        cursor["stall"] = GLib.timeout_add(_STALL_MS, _stalled)
+
+    def _activate():
+        app.activate()
+        _rearm()
+        return False
+
     def step():
         if cursor["i"] >= len(steps):
             app.quit()
@@ -67,15 +86,18 @@ def _in_a_live_window(steps, monkeypatch):
             box["error"] = exc
             app.quit()
             return False
+        _rearm()
         GLib.timeout_add(_PROBE_MS, step)
         return False
 
-    GLib.timeout_add(_ACTIVATE_MS, lambda: (app.activate(), False)[1])
+    GLib.timeout_add(_ACTIVATE_MS, _activate)
     GLib.timeout_add(_ACTIVATE_MS + _PROBE_MS, step)
-    GLib.timeout_add(20000, lambda: (app.quit(), False)[1])
+    _rearm()
     try:
         app.run(["slashmenu-probe"])
     finally:
+        if cursor["stall"]:
+            GLib.source_remove(cursor["stall"])
         app.release()
     if "error" in box:
         raise box["error"]

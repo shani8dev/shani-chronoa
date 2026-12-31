@@ -527,11 +527,11 @@ esac
 """
 
 
-def test_audio_output_parses_only_the_audio_section():
+def test_audio_output_parses_only_the_audio_section(tmp_path):
     from shani_chronoa.skills import audio_output as a
     import subprocess
     # Render the fake once to get real-shaped text.
-    text = subprocess.run(["sh", "-c", _WPCTL.replace("$(dirname \"$0\")", "/tmp/opencode"), "x", "status"],
+    text = subprocess.run(["sh", "-c", _WPCTL.replace("$(dirname \"$0\")", str(tmp_path)), "x", "status"],
                           capture_output=True, text=True).stdout
     devs = a.parse_status(text)
     assert [d["id"] for d in devs["Sinks"]] == [57, 58, 60, 70]

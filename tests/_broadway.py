@@ -95,27 +95,42 @@ def start_display(runtime: "pathlib.Path | str", start: int = 40,
     Raises RuntimeError when no display could be started - which is a
     failure of the environment, said as one.
     """
+    import os
     import shutil
     import subprocess
+    import tempfile
     import time
 
     daemon = shutil.which("gtk4-broadwayd")
     if daemon is None:
         raise RuntimeError("gtk4-broadwayd is not installed")
     base = pathlib.Path(runtime)
+    #: What each failed daemon said and how it ended. Without this a refusal
+    #: named nothing: CI failed five attempts on 2026-12-31 and the log could
+    #: not tell a refused port from an unwritable directory.
+    said = []
     for _attempt in range(attempts):
         number = free_display(base, start, stop)
         if number is None:
             break
-        proc = subprocess.Popen([daemon, f":{number}"],
-                                stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL)
+        log = tempfile.TemporaryFile()
+        proc = subprocess.Popen([daemon, f":{number}"], stdout=log, stderr=log,
+                                env={**os.environ, "XDG_RUNTIME_DIR": str(base)})
         deadline = time.time() + 10
-        while time.time() < deadline and not (
+        # A daemon that has exited will never make its socket.
+        while time.time() < deadline and proc.poll() is None and not (
                 base / f"broadway{number + 1}.socket").exists():
             time.sleep(0.1)
         if display_works(number, base):
+            log.close()
             return number, proc
+        log.seek(0)
+        words = log.read().decode(errors="replace").strip()[-300:]
+        log.close()
+        said.append(
+            f":{number} exit={proc.poll()} "
+            f"socket={(base / f'broadway{number + 1}.socket').exists()} "
+            f"{words or '(said nothing)'}")
         # The next attempt starts past it: the same number would only fail again
         # (five times over, in CI on 2026-12-28).
         start = number + 1
@@ -133,4 +148,6 @@ def start_display(runtime: "pathlib.Path | str", start: int = 40,
     raise RuntimeError(
         "no private Broadway display could be started after "
         f"{attempts} attempt(s) - the environment cannot give these tests a "
-        "display, which is not the same as the panels being broken")
+        "display, which is not the same as the panels being broken. "
+        f"{base}: exists={base.is_dir()} writable={os.access(base, os.W_OK)}. "
+        + " | ".join(said))

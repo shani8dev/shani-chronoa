@@ -30,7 +30,7 @@ from shani_chronoa import ui_driver
 
 
 @pytest.fixture(scope="module")
-def render():
+def render(tmp_path_factory):
     """A function that turns cues into pixels, or skips if GTK cannot render."""
     try:
         import gi
@@ -42,6 +42,8 @@ def render():
         from gi.repository import Gsk, Gtk
     except (ImportError, ValueError) as exc:  # pragma: no cover - GTK-less box
         pytest.skip(f"GTK4 is not usable here: {exc}")
+
+    shot = tmp_path_factory.mktemp("cues") / "cue.png"
 
     def _render(cues: dict, now: float, width: int = 400, height: int = 300):
         import struct
@@ -58,13 +60,13 @@ def render():
             viewport = Graphene.Rect.alloc()
             viewport.init(0, 0, width, height)
             texture = renderer.render_texture(node, viewport)
-            texture.save_to_png("/tmp/opencode/.chronoa-cue-test.png")
+            texture.save_to_png(str(shot))
         finally:
             # Not unrealizing aborts the process at exit - measured, and the
             # reason this is in a `finally`.
             renderer.unrealize()
 
-        data = open("/tmp/opencode/.chronoa-cue-test.png", "rb").read()
+        data = shot.read_bytes()
         assert data[:8] == b"\x89PNG\r\n\x1a\n"
         position, idat, meta = 8, b"", None
         while position < len(data):

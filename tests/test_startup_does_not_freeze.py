@@ -76,3 +76,44 @@ def test_a_slow_panel_is_built_when_opened_not_at_start(seeded):
 def test_diagnostics_is_marked_slow():
     from shani_chronoa.ui_gtk.gui.surfaces import diagnostics
     assert diagnostics.PREBUILD is False
+
+
+def _hub_members():
+    """{hub module name: the panels it embeds}, asked of each hub's `build`."""
+    import importlib
+    import pathlib
+
+    from shani_chronoa.ui_gtk.gui.surfaces import hub
+
+    found = {}
+    real = hub.build_hub
+    folder = pathlib.Path(hub.__file__).parent
+    try:
+        for path in sorted(folder.glob("*_hub.py")):
+            module = importlib.import_module(
+                f"shani_chronoa.ui_gtk.gui.surfaces.{path.stem}")
+            hub.build_hub = lambda _app, _title, _subtitle, _icon, members, *_a, \
+                _name=path.stem, **_k: found.__setitem__(_name, members)
+            module.build(None)
+    finally:
+        hub.build_hub = real
+    return found
+
+
+def test_a_hub_is_as_slow_as_its_slowest_panel():
+    """Health embeds Diagnostics, which opts out of the background pass because
+    its probes take seconds and one of them captures the screen. The hub did not
+    opt out, so the pass ran them anyway a moment after every start (found
+    2026-12-31, as a test that ran one step of four)."""
+    import importlib
+
+    base = "shani_chronoa.ui_gtk.gui.surfaces."
+    hubs = _hub_members()
+    slow = {
+        name: [m for m in members
+               if getattr(importlib.import_module(base + m), "PREBUILD", True) is False]
+        for name, members in hubs.items()}
+    assert slow.get("health_hub") == ["diagnostics"], slow  # the scan works
+    wrong = {name: members for name, members in slow.items() if members and
+             getattr(importlib.import_module(base + name), "PREBUILD", True)}
+    assert not wrong, f"built in the background although they embed slow panels: {wrong}"

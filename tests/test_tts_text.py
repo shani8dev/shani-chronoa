@@ -125,7 +125,7 @@ def test_an_empty_reply_is_not_an_error():
 # --- a normaliser must never cost a reply ----------------------------------
 
 
-def test_a_broken_normaliser_leaves_the_text_rather_than_the_silence(monkeypatch):
+def test_a_broken_normaliser_leaves_the_text_rather_than_the_silence(monkeypatch, tmp_path):
     """The failure mode that matters: a normaliser that raises.
 
     The call site in `tts.synthesize` catches it and speaks the raw text, because
@@ -151,14 +151,13 @@ def test_a_broken_normaliser_leaves_the_text_rather_than_the_silence(monkeypatch
             return ""
 
     tab = _Fake()
-    assert tab.synthesize("42km/h", "/tmp/opencode/tts-normalise-probe.wav")
-    with open("/tmp/opencode/tts-normalise-probe.wav") as fh:
+    spoken = tmp_path / "spoken.wav"
+    assert tab.synthesize("42km/h", str(spoken))
+    with open(spoken) as fh:
         assert fh.read() == "42km/h", "the raw text must reach the engine"
-    os.path.exists("/tmp/opencode/tts-normalise-probe.wav") and os.unlink(
-        "/tmp/opencode/tts-normalise-probe.wav")
 
 
-def test_the_normal_text_reaches_the_engine_rewritten(monkeypatch):
+def test_the_normal_text_reaches_the_engine_rewritten(monkeypatch, tmp_path):
     """The companion: with a working normaliser, the engine gets the rewrite.
 
     Without this the test above would pass against a call site that ignored the
@@ -176,8 +175,7 @@ def test_the_normal_text_reaches_the_engine_rewritten(monkeypatch):
             return ""
 
     tab = _Fake()
-    assert tab.synthesize("42km/h", "/tmp/opencode/tts-normalise-probe.wav")
-    with open("/tmp/opencode/tts-normalise-probe.wav") as fh:
+    spoken = tmp_path / "spoken.wav"
+    assert tab.synthesize("42km/h", str(spoken))
+    with open(spoken) as fh:
         assert fh.read() == "42 kilometres per hour"
-    os.path.exists("/tmp/opencode/tts-normalise-probe.wav") and os.unlink(
-        "/tmp/opencode/tts-normalise-probe.wav")

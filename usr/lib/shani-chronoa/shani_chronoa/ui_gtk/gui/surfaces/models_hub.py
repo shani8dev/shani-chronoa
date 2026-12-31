@@ -18,6 +18,9 @@ ICON = "document-properties-symbolic"
 SECTION = "Thinking"
 SUBTITLE = _('What answers now and what is installed: the live answer first, the catalogue underneath.')
 
+#: Built when opened, not in the background pass after start-up: it embeds
+#: the Models panel, which reads every model file's header.
+PREBUILD = False
 
 
 def build(app: Any):

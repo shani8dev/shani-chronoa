@@ -960,6 +960,39 @@ def _no_question_presenter_outlives_its_test():
     ask_bridge._text_presenter = None
 
 
+#: What `Gio.TestDBus.up()` and `.down()` unset, so a test cannot reach the real
+#: session by accident.
+_TESTDBUS_UNSETS = ("DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
+                    "DBUS_SESSION_BUS_PID", "DBUS_STARTER_ADDRESS",
+                    "DBUS_STARTER_BUS_TYPE")
+
+
+@pytest.fixture(autouse=True)
+def _the_c_environment_matches_pythons():
+    """Put back what a private D-Bus took out of the *C* environment.
+
+    `Gio.TestDBus.up()` calls `g_unsetenv` on these names and never restores
+    them. `os.environ` is a copy made at startup, so it goes on answering `:0`
+    while `getenv` answers nothing - and libraries and child processes started
+    without an explicit `env` read the C one. Measured 2026-12-31: after
+    `test_gateway.py`, every later file in that CI part lost its display; X11,
+    a child `Gtk.Application` and `gtk4-broadwayd` (whose socket went to the
+    wrong directory) all failed, and each named something else as the cause.
+    """
+    yield
+    import ctypes
+
+    getenv = ctypes.CDLL(None).getenv
+    getenv.restype = ctypes.c_char_p
+    getenv.argtypes = [ctypes.c_char_p]
+    for name in _TESTDBUS_UNSETS:
+        wanted = os.environ.get(name)
+        if wanted is None:
+            os.unsetenv(name)
+        elif getenv(name.encode()) != os.fsencode(wanted):
+            os.putenv(name, wanted)
+
+
 #: Test files whose subject is a real, allocated GTK window. Read from the
 #: source rather than a marker because these files predate any marker, and a
 #: test that quietly stops being in this list stops being guarded.
