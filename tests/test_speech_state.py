@@ -58,8 +58,7 @@ def _pump_main_context(limit_s=3.0):
     ctx = GLib.MainContext.default()
     deadline = time.time() + limit_s
     while time.time() < deadline and ctx.pending():
-        ctx.iteration(False)
-        time.sleep(0.01)
+        ctx.iteration(False)      # no sleep: a long run leaves hundreds of sources queued first
 
 
 class _FakeTTS:

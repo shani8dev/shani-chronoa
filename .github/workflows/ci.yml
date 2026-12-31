@@ -17,7 +17,15 @@ jobs:
       language: python
 
   test:
-    name: Test
+    # Ten parts, each in its own process. One process for all 794 files took 76
+    # minutes, and what earlier tests left on the main loop broke later ones:
+    # idles that never got their turn, displays that would not start (runs
+    # 52288628200 and 52945030722). Every file runs in exactly one part.
+    name: Test (${{ matrix.part }} of 10)
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     uses: shani8dev/shani-ci-commons/.github/workflows/test.yml@main
     with:
       language: python
@@ -33,7 +41,7 @@ jobs:
       # 2026-12-28). The repository is public.
       test-command: |
         [ -d ../shani-chronoa-extras ] || git clone -q --depth 1 https://github.com/shani8dev/shani-chronoa-extras ../shani-chronoa-extras
-        mkdir -p /tmp/.X11-unix; Xvfb :0 -screen 0 1280x800x24 & sleep 1; DISPLAY=:0 GDK_BACKEND=x11 env PYTHONDONTWRITEBYTECODE=1 python3 -m pytest tests/ -v -p no:cacheprovider; kill %1 2>/dev/null
+        mkdir -p /tmp/.X11-unix; Xvfb :0 -screen 0 1280x800x24 & sleep 1; DISPLAY=:0 GDK_BACKEND=x11 env PYTHONDONTWRITEBYTECODE=1 python3 -m pytest $(ls tests/test_*.py | awk 'NR % 10 == ${{ matrix.part }} % 10') -v -p no:cacheprovider; r=$?; kill %1 2>/dev/null; exit $r
       # The runner's own stack, not ubuntu-latest's: the app needs libadwaita
       # newer than 24.04's 1.5, and on 24.04 the GUI tests segfaulted the run.
       # 26.04 matches the development machine (Python 3.14, GTK/Adw from the
