@@ -601,7 +601,7 @@ GTK surface to an engine op. Packaging is a proposal in
 | Box | Status | Where |
 |---|---|---|
 | GNOME Shell / KDE / AT-SPI / portals / xdg-utils | ✅ | see Hands; `open_file`, `open_application` |
-| wlroots APIs | ❌ | ShaniOS ships GNOME and Plasma only |
+| wlroots APIs | ❌ | Shani OS ships GNOME and Plasma only |
 | Files: POSIX / fs APIs | ✅ | about 20 file skills, all through `files.py`; `undo_last_change` |
 | Apps: D-Bus / portals | ✅ | |
 | Piper | ✅ | `voices.py` (user-local release, four pinned female voices), `tts.py` |
@@ -614,7 +614,7 @@ GTK surface to an engine op. Packaging is a proposal in
 | Text creation | ✅ | `write_text_file`, `edit_file`, `office_document` (docx/xlsx/pptx), `conversations` export |
 | Image creation (Stable Diffusion, stable-diffusion.cpp, ComfyUI) | ✅ | `imagegen.py` + `generate_image` (txt2img and img2img), SD-Turbo on `sd-server` |
 
-### 🖥 ShaniOS · 🌍 Environment
+### 🖥 Shani OS · 🌍 Environment
 
 Every box is read by a sense: `cpu`, `gpu`, `resources`, `storage`,
 `filesystems`, `hwmon`, `thermalgrid`, `power`, `network`, `devices`, `usb`,

@@ -1,6 +1,6 @@
 # How an AI desktop should be
 
-Research and design notes, and how ShaniOS measures against them.
+Research and design notes, and how Shani OS measures against them.
 
 ## Thesis
 
@@ -82,7 +82,7 @@ interrupting*, consider uncertainty explicitly, keep the user in control.
 13. **Voice is a modality, not the product.** Push-to-talk + wake word + text
     always available; every voice action reachable by keyboard.
 
-## How ShaniOS measures
+## How Shani OS measures
 
 ### The niri profile
 

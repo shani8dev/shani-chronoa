@@ -1,8 +1,8 @@
 # Chronoa Comprehensive Skill Candidate & Enhancement Backlog
-**Purpose:** A single, agent-ready master backlog of potential new Chronoa skills, enhancements to existing skills, composite workflows, senses, triggers, verifiers, attachments, and supporting ShaniOS integrations.
+**Purpose:** A single, agent-ready master backlog of potential new Chronoa skills, enhancements to existing skills, composite workflows, senses, triggers, verifiers, attachments, and supporting Shani OS integrations.
 **Evidence basis**
 - `CAPABILITIES.md`: documented Chronoa capability baseline (generated from `capabilities._GROUPS`).
-- `matrix-arch.json`: inventory of the ShaniOS machine and candidate skill ideas.
+- `matrix-arch.json`: inventory of the Shani OS machine and candidate skill ideas.
 - Candidate proposals in this document: design recommendations inferred from those sources. They are not proof of a missing feature until the coding agent checks implementation code and tests.
 **Matrix snapshot:** generated `2026-10-03T10:38:11+00:00`. Recorded totals: **3,990 commands**, **688 packages**, **51 apps**, **695 units**, **129 D-Bus interfaces**, **201 typelibs**, **106 Python import entries**, and **385 matrix idea records**. `CAPABILITIES.md` documents **264 named skills**. The matrix's Chronoa tool registry has **133 entries**; this differs from the documented skill count, so do not treat the matrix registry as the authoritative skill inventory.
 ## 1. Existing documented capability baseline

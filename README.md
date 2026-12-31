@@ -15,7 +15,7 @@ With a local model your data never leaves the desk, every action can be undone, 
   runs offline ·
   no account, no telemetry ·
   GTK4 + libadwaita ·
-  <a href="https://shani.dev">part of ShaniOS</a>
+  <a href="https://shani.dev">part of Shani OS</a>
 </p>
 
 <p align="center">
@@ -127,7 +127,7 @@ Details: [Confinement](#confinement) · [What leaves this machine](#what-leaves-
 
 ## Quick start
 
-**On ShaniOS** Chronoa is already installed — open it from the app grid.
+**On Shani OS** Chronoa is already installed — open it from the app grid.
 **On Arch**, build it from [shani-pkgbuilds](https://github.com/shani8dev/shani-pkgbuilds)
 (see [Installation](#installation); Debian too). Then:
 
@@ -217,7 +217,7 @@ its own **Download** button.
   a fixed whitelist, which conflicts with the whole safety rationale and
   needs its own trust story before it can be built. That is a property, not
   a gap.
-- **GTK4 native UI** — integrates into the Shanios shell alongside
+- **GTK4 native UI** — integrates into the Shani OS shell alongside
   shani-cassini.
 - **Local-first, honest about the cloud** — once a local model is installed,
   everything runs on this machine. Until then, a fresh install answers through a
@@ -233,7 +233,7 @@ its own **Download** button.
   - **A routing student, distilled from a teacher.** `distill.py` asks the
     configured model which skill answers a request, keeps only the answers a
     human already agreed with, and fits a small router on those. Against
-    llama.cpp/Qwen3-0.6B on a booted ShaniOS slot: the teacher agreed with
+    llama.cpp/Qwen3-0.6B on a booted Shani OS slot: the teacher agreed with
     the human label on **47 of 54 requests (87%)**, and the student scored
     **62% on held-out requests against a 12% majority baseline**. The student
     can only *reorder and narrow* skills that were already on offer and
@@ -702,7 +702,7 @@ sudo apt install ./shani-chronoa.deb
 ## Configuration
 
 Chronoa is configured through GSettings (dconf), consistent with the
-rest of Shanios. The schema id is `org.shani.chronoa`:
+rest of Shani OS. The schema id is `org.shani.chronoa`:
 
 ```bash
 # List all Chronoa keys
@@ -785,7 +785,7 @@ The unit suite cannot answer "does it learn", so two things exist that can:
 # No model? It says so, and says why, rather than training from nothing.
 XDG_STATE_HOME=$(mktemp -d) python3 tools/distill_run.py --fresh
 
-# The real thing, on a booted ShaniOS slot against a real local model.
+# The real thing, on a booted Shani OS slot against a real local model.
 # Needs --repo-pkg=llama-cpp and the model cache bound at /mnt/llm-models;
 # slot-tests/chronoa-distill.sh in shani-testbed prints the invocation.
 ```
@@ -808,7 +808,7 @@ nothing scores 94%.
 
 ## Verification
 
-Per the Shanios contribution guide, changes are verified by running the
+Per the Shani OS contribution guide, changes are verified by running the
 real thing, not by reading the diff:
 
 ```bash

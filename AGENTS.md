@@ -100,7 +100,7 @@ decision, not a mechanical one, and it is recorded rather than fixed.
 
 ## What this repo is
 
-A local-first GTK4 voice/text AI assistant for Shanios: `whisper.cpp` for
+A local-first GTK4 voice/text AI assistant for Shani OS: `whisper.cpp` for
 STT, Ollama for LLM inference and tool-calling, Piper for TTS, real mic
 capture and audio playback via `pw-record`/`pw-play` (falling back to
 `arecord`/`aplay`), plus optional hands-free wake-phrase activation
@@ -237,7 +237,7 @@ If you haven't seen it work (or fail) for real, it isn't verified.
 ## Test harness: shani-testbed (use it - and improve it, never invent around it)
 
 The ecosystem's real test harness is the sibling repo **`../shani-testbed`**
-(read its `README.md` and `AGENTS.md`). It installs a real ShaniOS image with
+(read its `README.md` and `AGENTS.md`). It installs a real Shani OS image with
 the real installer, boots its slots (`systemd-nspawn`, and UEFI + TPM VMs),
 runs real deploys and rollbacks, drives GUI apps through their accessibility
 tree, and checks web pages in a real headless browser. Every command runs from
@@ -283,7 +283,7 @@ with `iso-install --boot-only --console-exec=CMD`, for anything touching `/var`.
 **A command that is not on this box is a slot run, not a workaround and never
 a guess.** This dev machine is Ubuntu (see `test_package_names_match_arch.py`),
 so an image binary like `arping` or `smartctl` may be absent or behave
-differently than on ShaniOS. When a CLI command is the thing being wired, the
+differently than on Shani OS. When a CLI command is the thing being wired, the
 honest order is: run it on the image first (`cd ../shani-install-media;
 ./run_in_container.sh build.sh test ...`, or `slot-test <slot> <name>` after
 `bootstrap`), and only then write the parser against its real output.
@@ -476,7 +476,7 @@ glib-compile-schemas /tmp/schema-test/   # must produce gschemas.compiled with n
 # (see asyncbridge.py's own module docstring for why this matters).
 ```
 
-### Measured on a real Shanios slot (2026-10-01), not inferred
+### Measured on a real Shani OS slot (2026-10-01), not inferred
 
 `shani-testbed/slot-tests/chronoa-speech.sh`, on `@blue` (`shanios-20260925-gnome`),
 with the checkout overlaid via `--local-src-chronoa`: **11 pass, 0 fail.**
@@ -484,7 +484,7 @@ The same slot with the overlay removed: **3 pass, 8 fail**, including
 `ModuleNotFoundError: No module named 'shani_chronoa'`. Both runs are the
 evidence; either alone proves nothing.
 
-**Speech output works on Shanios today, and `espeak-ng` is load-bearing.**
+**Speech output works on Shani OS today, and `espeak-ng` is load-bearing.**
 `PiperTTS().engine()` resolves to `espeak-ng` and `synthesize()` wrote a real
 81,698-byte RIFF/WAVE of 1.85s (confirmed with `ffprobe`). That is why
 `espeak-ng` is a hard `depends` and the other tiers are `optdepends` — drop it

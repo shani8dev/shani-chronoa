@@ -143,7 +143,7 @@ wrong:
   shape of every entry — which caught a genuine transcription error
   (`…bfd50179dac`, 11 characters where 12 were required).
 
-**Verified on real ShaniOS and on a real firmware boot, separately.** On `@blue`
+**Verified on real Shani OS and on a real firmware boot, separately.** On `@blue`
 through `execute_tool_outcome` (the sandboxed child a model's call uses):
 **10 pass, 0 fail**. The consent grant is confirmed **in a second process**,
 because a grant the writer reads back as `true` and a child does not is
@@ -216,11 +216,11 @@ inferred, and each of which a parser written from the common case gets wrong:
   obvious `.symtab` route (or requiring a *defined* symbol) misses every
   dynamically linked binary on Arch.
 
-**Verified on real ShaniOS, through the real dispatch path: 5 pass, 0 fail,
+**Verified on real Shani OS, through the real dispatch path: 5 pass, 0 fail,
 rc=0**, with each property cross-checked against `readelf` run on that image —
 so the skill cannot agree with itself while being wrong about the machine. The
 three **compiled controls** (`-no-pie`, `-z execstack`, `-c`) SKIP there, for an
-honest named reason: **ShaniOS ships no C compiler**, the same fact
+honest named reason: **Shani OS ships no C compiler**, the same fact
 `chronoa-driver-tools.sh` already measures, and a control that cannot be built is
 a SKIP naming its cause rather than a silent pass.
 
