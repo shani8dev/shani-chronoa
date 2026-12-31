@@ -917,6 +917,8 @@ _PACKAGE_HINTS = {
     "shani-chronoa-lab-network": "shani-chronoa",
     # **shani-chronoa-screen-stream** -> shani-chronoa. this project's own package.
     "shani-chronoa-screen-stream": "shani-chronoa",
+    # **shani-chronoa-overlay** -> shani-chronoa. this project's own package.
+    "shani-chronoa-overlay": "shani-chronoa",
     # **swtpm** -> swtpm. Arch extra, `usr/bin/swtpm` in the file listing.
     "swtpm": "swtpm",
     # **systemd-run** -> systemd. Arch core, `usr/bin/systemd-run` in the file listing.
