@@ -51,6 +51,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "usr/lib/shani-chronoa"
+_EXTRAS = ROOT.parent / "shani-chronoa-extras"
 
 sys.path.insert(0, str(PKG))
 
@@ -326,8 +327,15 @@ def _sources():
     """Every file that could hold a reference.
 
     **`.py` *and* the extension-less `usr/bin/` launchers.** Blind spot 2.
+
+    And shani-chronoa-extras beside this checkout: its shani_sysadmin imports
+    `netprovision.make_plan` / `write_envelope` and `modelfmt._from_filename`,
+    which nothing here calls since the split.
     """
-    for path in ROOT.rglob("*"):
+    roots = [ROOT]
+    if ROOT == Path(__file__).resolve().parents[1] and _EXTRAS.is_dir():
+        roots.append(_EXTRAS)
+    for path in (p for root in roots for p in root.rglob("*")):
         if not path.is_file():
             continue
         text = str(path)

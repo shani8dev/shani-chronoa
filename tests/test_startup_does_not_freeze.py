@@ -16,7 +16,9 @@ gi = pytest.importorskip("gi")
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib  # noqa: E402
 
-from shani_chronoa.gui import surfaces, window as window_mod  # noqa: E402
+# The real modules, not the `shani_chronoa.gui` shim: the shim package is a copy
+# once anything has imported it, and a patch on a copy never reaches the window.
+from shani_chronoa.ui_gtk.gui import surfaces, window as window_mod  # noqa: E402
 
 
 def _panel(name, built, prebuild=True):
@@ -72,5 +74,5 @@ def test_a_slow_panel_is_built_when_opened_not_at_start(seeded):
 
 
 def test_diagnostics_is_marked_slow():
-    from shani_chronoa.gui.surfaces import diagnostics
+    from shani_chronoa.ui_gtk.gui.surfaces import diagnostics
     assert diagnostics.PREBUILD is False

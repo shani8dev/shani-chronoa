@@ -18,8 +18,7 @@ The keyfile gsettings backend is not incidental. `GSETTINGS_BACKEND=memory` is
 per-process, so a grant made in the parent is invisible to the sandboxed child
 that runs the skill - the refusal reads as "turned off" however the parent was
 configured. The group is `[org/shani/chronoa]`, after the schema's **path**,
-which is what the app writes; the older `[org.shani.chronoa]` spelling is
-migrated on read (`config._adopt_legacy_group`) and has its own tests.
+which is what the app writes.
 """
 
 from __future__ import annotations

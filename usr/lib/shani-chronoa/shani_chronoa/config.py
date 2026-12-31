@@ -7,14 +7,12 @@ controls. Every caller goes through `ChronoaConfig`; only
 
 import logging
 import os
-import tempfile
 from typing import Optional
 from urllib.parse import urlparse
 
 import gi
 
 gi.require_version("Gio", "2.0")
-from gi.repository import GLib
 
 from shani_chronoa.capabilities import gate_label
 
@@ -56,12 +54,6 @@ SCHEMA_PATH = "/org/shani/chronoa/"
 # `<sense-name>-sense-enabled` from the name.
 _ROOT_GROUP = SCHEMA_PATH.strip("/")
 
-# The spelling written before 2026-10-10. Read on the way in and migrated, so a
-# keyfile written by an older build is not silently unreadable: a user who had
-# already granted a consent key would find every gated skill refusing with the
-# switch reading on, which is the dead-switch class this repo keeps recording.
-_LEGACY_GROUP = SCHEMA_ID
-
 # Hostnames that count as "local" for local-only privacy mode. Anything
 # else (a LAN IP, a hostname, a public URL) is rejected while privacy mode
 # is on - local-only means no traffic to a remote Ollama server either.
@@ -95,92 +87,6 @@ def _is_secret(key: str) -> bool:
     return (
         key.endswith("-api-key") and os.environ.get("SHANI_CHRONOA_KEYRING", "1") != "0"
     )
-
-
-def _adopt_legacy_group(keyfile: str) -> None:
-    """Move keys written under the old group spelling into the right one.
-
-    Before 2026-10-10 `ChronoaConfig` built its keyfile backend with
-    `root_group=SCHEMA_ID`, so every value the app wrote landed in
-    `[org.shani.chronoa]` while `gsettings` and every other GLib process read
-    `[org/shani/chronoa]`. Changing the spelling without this step would make
-    those keyfiles unreadable: **a user who had already granted a consent key
-    would find every gated skill refusing while the switch reads on** - the
-    dead-switch class (`calendar_write`, `fm_radio`) reached by a rename.
-
-    Read through `GLib.KeyFile` rather than `Gio.Settings` because the whole
-    point is a group the current backend does not know how to ask for. Keys the
-    correct group already has are left alone: an old copy must not overwrite a
-    newer value. Never raises - a migration that cannot run must not stop the
-    settings object being built.
-    """
-    try:
-        kf = GLib.KeyFile.new()
-        kf.load_from_file(keyfile, GLib.KeyFileFlags.NONE)
-        if not kf.has_group(_LEGACY_GROUP):
-            return
-        # `GLib.KeyFile` has no `has_key` in this PyGObject, and `get_keys`
-        # raises when the group is absent, so presence is a listing. A keyfile
-        # with no correct group yet is an empty set, not an error.
-        try:
-            already = set(kf.get_keys(_ROOT_GROUP)[0])
-        except GLib.Error:
-            already = set()
-        adopted = 0
-        for key in kf.get_keys(_LEGACY_GROUP)[0]:
-            if key in already:
-                continue  # the newer group already has an answer
-            value = kf.get_string(_LEGACY_GROUP, key)
-            kf.set_string(_ROOT_GROUP, key, value)
-            adopted += 1
-        # **The legacy group goes whatever happened above.** The first version
-        # removed it only when something was adopted, so a keyfile whose keys
-        # were all already in the correct group kept the stale spelling
-        # forever - measured as 2 groups after three runs, with the migration
-        # never converging. The newer group holds the answer either way, so
-        # dropping the old copy is always right once it has been read.
-        kf.remove_group(_LEGACY_GROUP)
-        if adopted:
-            logger.info(
-                "migrated %d setting(s) from [%s] to [%s]",
-                adopted,
-                _LEGACY_GROUP,
-                _ROOT_GROUP,
-            )
-        _atomic_write(keyfile, kf.to_data()[0])
-    except GLib.Error:
-        # An unreadable keyfile is not this function's decision to make: the
-        # caller builds the settings object either way and a settings read
-        # reports what it can.
-        logger.debug("no legacy group to adopt in %s", keyfile, exc_info=True)
-    except OSError as exc:
-        logger.warning("could not migrate the legacy settings group: %s", exc)
-
-
-def _atomic_write(path: str, text: str) -> None:
-    """Write `text` to `path` through a temporary file and a rename.
-
-    `GLib.KeyFile.save_to_file` rewrites the file in place, so a crash or a full
-    disk between the truncate and the flush leaves a user's settings file
-    truncated and unreadable - and this function's whole job is rewriting
-    exactly that file. The rename is atomic on the same filesystem, so the old
-    contents survive any failure up to the instant they are replaced.
-    """
-    directory = os.path.dirname(path) or "."
-    os.makedirs(directory, exist_ok=True)
-    handle, temporary = tempfile.mkstemp(dir=directory, prefix=".chronoa-keyfile-")
-    try:
-        with os.fdopen(handle, "w") as stream:
-            stream.write(text)
-        os.replace(temporary, path)
-    except BaseException:
-        # Covers OSError and anything a signal raises: the temp file is ours,
-        # and the real settings file must not be left half-migrated.
-        try:
-            os.unlink(temporary)
-        except OSError:
-            pass
-        raise
 
 
 # Senses that reach outside this machine no matter how they are configured,

@@ -135,6 +135,7 @@ def test_a_global_shortcut_press_reaches_the_callback(bus):
     while not pressed and time.time() < deadline:
         c.context.iteration(False)
         time.sleep(0.02)
+    c.close()
     assert pressed == [1]
 
 
@@ -214,6 +215,7 @@ def test_hold_to_talk_release_reaches_its_own_callback(bus):
     while not (pressed and released) and time.time() < deadline:
         c.context.iteration(False)
         time.sleep(0.02)
+    c.close()
     assert pressed == [1] and released == [1]
 
 

@@ -260,6 +260,7 @@ def pressed(state):
                 box["value"] = fn(_current["strip"])
             except BaseException as exc:                # noqa: BLE001
                 box["error"] = exc
+            loop.quit()
             return False
 
         def activate():
@@ -275,8 +276,17 @@ def pressed(state):
         loop = GLib.MainLoop()
         box["loop"] = loop
         GLib.timeout_add(50, activate)
-        GLib.timeout_add(600, lambda: (loop.quit(), False)[1])
+        # The probe ends the loop; this is only the limit. At 600 ms a loaded CI
+        # runner was still presenting the window when it ran out.
+        def give_up():
+            box["limit"] = None
+            loop.quit()
+            return False
+
+        box["limit"] = GLib.timeout_add_seconds(20, give_up)
         loop.run()
+        if box["limit"]:
+            GLib.source_remove(box["limit"])
         if "error" in box:
             raise box["error"]
         if "value" not in box:

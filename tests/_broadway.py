@@ -116,6 +116,9 @@ def start_display(runtime: "pathlib.Path | str", start: int = 40,
             time.sleep(0.1)
         if display_works(number, base):
             return number, proc
+        # The next attempt starts past it: the same number would only fail again
+        # (five times over, in CI on 2026-12-28).
+        start = number + 1
         proc.terminate()
         try:
             proc.wait(timeout=10)

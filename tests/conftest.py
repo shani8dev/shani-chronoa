@@ -172,6 +172,26 @@ def _nothing_granted(xdg: Path) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_glib_context_left_pushed():
+    """Fail the test that leaves a `GLib.MainContext` pushed on this thread.
+
+    Every async reply and D-Bus signal asked for afterwards goes to the left-over
+    context and is never seen, so the tests that fail are later, unrelated ones.
+    """
+    from gi.repository import GLib
+
+    before = GLib.MainContext.get_thread_default()
+    yield
+    left = 0
+    while GLib.MainContext.get_thread_default() not in (None, before):
+        GLib.MainContext.get_thread_default().pop_thread_default()
+        left += 1
+    assert not left, (
+        f"this test left {left} GLib.MainContext(s) pushed on the main thread; "
+        "close the PortalClient (or whatever pushed it)")
+
+
+@pytest.fixture(autouse=True)
 def _hermetic_env(tmp_path, monkeypatch, request):
     """Isolate every test from the real user environment."""
     monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")

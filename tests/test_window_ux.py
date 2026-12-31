@@ -30,15 +30,18 @@ from shani_chronoa.gui import (  # noqa: E402
 )
 
 
-def _pump(limit=1.5):
+def _pump(limit=1.5, until=None):
     """Drain pending `GLib.idle_add` / timeout sources without a full main loop.
 
     The level halo eases on a GLib timeout, so its settled value is only
     observable once those sources have run.
+
+    With `until`, stop as soon as it holds; `limit` is then only the deadline, so
+    a slow CI runner gets the time the easing needs (0.4375 of 0.5 at 1.5 s).
     """
     ctx = GLib.MainContext.default()
     deadline = time.time() + limit
-    while time.time() < deadline:
+    while time.time() < deadline and not (until and until()):
         while ctx.pending():
             ctx.iteration(False)
         time.sleep(0.01)
@@ -442,10 +445,10 @@ class TestLevelHalo:
         win = ChronoaWindow(gtk_app)
         win.set_state(AssistantState.SPEAKING)
         win.set_playback_level(1.0)
-        _pump(1.5)
+        _pump(15, until=lambda: win._orb.get_level() > 0.5)
         assert win._orb.get_level() > 0.5
         win.set_state(AssistantState.IDLE)
-        _pump(1.5)
+        _pump(15, until=lambda: win._orb.get_level() == 0.0)
         assert win._orb.get_level() == 0.0
         win.destroy()
 

@@ -49,7 +49,9 @@ gi = pytest.importorskip("gi")
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib  # noqa: E402
 
-from shani_chronoa.gui import surfaces, window as window_mod  # noqa: E402
+# The real modules, not the `shani_chronoa.gui` shim: the shim package is a copy
+# once anything has imported it, and a patch on a copy never reaches the window.
+from shani_chronoa.ui_gtk.gui import surfaces, window as window_mod  # noqa: E402
 
 #: The panels this file names. The *set* of flag-carriers is derived from the
 #: modules themselves, never typed - a hand-kept list of which panels opt out is
@@ -116,7 +118,7 @@ def _real_registry():
 class TestTheModelsPanelIsNotPrebuilt:
 
     def test_the_flag_is_set_on_the_module(self):
-        from shani_chronoa.gui.surfaces import models
+        from shani_chronoa.ui_gtk.gui.surfaces import models
         assert models.PREBUILD is False, (
             "the Models panel must declare PREBUILD = False; the reading is "
             "getattr(module, 'PREBUILD', True), so an absent flag is an eager build")
@@ -162,7 +164,7 @@ class TestTheModelsPanelIsNotPrebuilt:
         `PREBUILD = True` must make the panel appear in the built list. A harness
         that quietly failed to reach `models` would satisfy every other test here.
         """
-        from shani_chronoa.gui.surfaces import models
+        from shani_chronoa.ui_gtk.gui.surfaces import models
         monkeypatch.setattr(models, "PREBUILD", True)
         built = _run_the_pass(monkeypatch, _real_registry())
         assert "models" in built, (
