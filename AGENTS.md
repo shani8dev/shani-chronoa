@@ -613,6 +613,12 @@ were removed with them; `CAPABILITIES.md`, the README counts and the reranker
 corpus were regenerated. Nothing under `skills/` calculates the sidereal sky
 any more — ask the shell's Kundali bridge, not this registry.
 
+**2026-12-03 — and on again to jyotish-engine.** The engine left shani-shell
+with its history: `jyotish-engine` (github shani8dev/jyotish-engine) holds
+`jyotish/kundali_engine.py`, `jyotish/astronomy.py` and `jyotish/kundali.py`,
+installed to `/usr/lib/jyotish-engine/`. shani-shell depends on that package;
+the paths in the paragraph above are history.
+
 ## Deliberately not done (as of 2026-09-16)
 
 > **Superseded (2026-10-08).** The live list is `ARCHITECTURE-TARGET.md` Part 4,
